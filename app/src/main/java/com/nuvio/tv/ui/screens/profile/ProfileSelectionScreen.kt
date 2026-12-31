@@ -840,51 +840,74 @@ private data class ProfileShowcaseSlide(
     val subtitle: String,
     val tags: String,
     val backdropUrl: String,
+    val logoUrl: String,
     val accentColor: Color
 )
 
 private val DefaultProfileShowcaseSlides = listOf(
     ProfileShowcaseSlide(
-        title = "STRANGER THINGS",
+        title = "Stranger Things",
         subtitle = "SERIES",
         tags = "Sci-Fi • Supernatural • Mystery",
-        backdropUrl = "https://image.tmdb.org/t/p/w1280/56v2KjBlU4XaOv9rVYEQypROD7P.jpg",
+        backdropUrl = "https://images.metahub.space/background/large/tt4574334/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt4574334/img",
         accentColor = Color(0xFFB71C1C)
     ),
     ProfileShowcaseSlide(
-        title = "MONEY HEIST",
+        title = "Money Heist",
         subtitle = "SERIES",
         tags = "Crime • Thriller • Suspense",
-        backdropUrl = "https://image.tmdb.org/t/p/w1280/gFZriCkpJYSApPZEF3jhxL4yLzG.jpg",
+        backdropUrl = "https://images.metahub.space/background/large/tt6468322/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt6468322/img",
         accentColor = Color(0xFFD32F2F)
     ),
     ProfileShowcaseSlide(
-        title = "THE DARK KNIGHT",
+        title = "The Dark Knight",
         subtitle = "MOVIE",
         tags = "Action • Crime • Drama",
-        backdropUrl = "https://image.tmdb.org/t/p/w1280/dqK9Hag1054tghRQSqLSfrkvQnA.jpg",
+        backdropUrl = "https://images.metahub.space/background/large/tt0468569/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt0468569/img",
         accentColor = Color(0xFF1A237E)
     ),
     ProfileShowcaseSlide(
-        title = "INTERSTELLAR",
+        title = "Interstellar",
         subtitle = "MOVIE",
         tags = "Epic • Sci-Fi • Adventure",
-        backdropUrl = "https://image.tmdb.org/t/p/w1280/xJHokMbljvjADYdit5fK5VQsXEG.jpg",
+        backdropUrl = "https://images.metahub.space/background/large/tt0816692/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt0816692/img",
         accentColor = Color(0xFF0D47A1)
     ),
     ProfileShowcaseSlide(
-        title = "BREAKING BAD",
+        title = "Breaking Bad",
         subtitle = "SERIES",
         tags = "Gritty • Crime • Drama",
-        backdropUrl = "https://image.tmdb.org/t/p/w1280/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
+        backdropUrl = "https://images.metahub.space/background/large/tt0903747/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt0903747/img",
         accentColor = Color(0xFF1B5E20)
     ),
     ProfileShowcaseSlide(
-        title = "DUNE: PART TWO",
+        title = "Dune: Part Two",
         subtitle = "MOVIE",
         tags = "Visually Striking • Sci-Fi • Epic",
-        backdropUrl = "https://image.tmdb.org/t/p/w1280/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg",
+        backdropUrl = "https://images.metahub.space/background/large/tt15239678/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt15239678/img",
         accentColor = Color(0xFFE65100)
+    ),
+    ProfileShowcaseSlide(
+        title = "Arcane",
+        subtitle = "SERIES",
+        tags = "Action • Animation • Fantasy",
+        backdropUrl = "https://images.metahub.space/background/large/tt11126994/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt11126994/img",
+        accentColor = Color(0xFF4A148C)
+    ),
+    ProfileShowcaseSlide(
+        title = "Wednesday",
+        subtitle = "SERIES",
+        tags = "Mystery • Comedy • Fantasy",
+        backdropUrl = "https://images.metahub.space/background/large/tt13443470/img",
+        logoUrl = "https://images.metahub.space/logo/medium/tt13443470/img",
+        accentColor = Color(0xFF263238)
     )
 )
 
@@ -894,15 +917,16 @@ private fun ProfileSelectionBackground(
     profileBackground: ProfileBackgroundArtwork?
 ) {
     val context = LocalContext.current
+    val slides = remember { DefaultProfileShowcaseSlides.shuffled() }
     var slideIndex by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(slides) {
         while (true) {
             delay(6500L)
-            slideIndex = (slideIndex + 1) % DefaultProfileShowcaseSlides.size
+            slideIndex = (slideIndex + 1) % slides.size
         }
     }
 
-    val currentSlide = DefaultProfileShowcaseSlides[slideIndex]
+    val currentSlide = slides[slideIndex]
     val infiniteTransition = rememberInfiniteTransition(label = "profileShowcaseKenBurns")
     val kenBurnsScale by infiniteTransition.animateFloat(
         initialValue = 1.0f,
@@ -935,7 +959,7 @@ private fun ProfileSelectionBackground(
             label = "profileShowcaseBackdrop",
             modifier = Modifier.fillMaxSize()
         ) { index ->
-            val slide = DefaultProfileShowcaseSlides[index]
+            val slide = slides[index]
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -950,7 +974,7 @@ private fun ProfileSelectionBackground(
                         ImageRequest.Builder(context)
                             .data(slide.backdropUrl)
                             .size(1280, 720)
-                            .crossfade(false)
+                            .crossfade(true)
                             .build()
                     },
                     contentDescription = slide.title,
@@ -983,7 +1007,7 @@ private fun ProfileSelectionBackground(
                 )
         )
 
-        // Bottom vignette for title & tags
+        // Bottom vignette for logo & tags
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -999,7 +1023,7 @@ private fun ProfileSelectionBackground(
                 )
         )
 
-        // Bottom-right movie/series title & tags (like Netflix screenshot)
+        // Bottom-right movie/series original logo & tags (like Netflix screenshot)
         AnimatedContent(
             targetState = currentSlide,
             transitionSpec = {
@@ -1013,27 +1037,25 @@ private fun ProfileSelectionBackground(
             Column(
                 horizontalAlignment = Alignment.End
             ) {
-                Text(
-                    text = slide.subtitle,
-                    color = Color(0xFFE50914),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp
+                AsyncImage(
+                    model = remember(context, slide.logoUrl) {
+                        ImageRequest.Builder(context)
+                            .data(slide.logoUrl)
+                            .crossfade(true)
+                            .build()
+                    },
+                    contentDescription = slide.title,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.BottomEnd,
+                    modifier = Modifier
+                        .heightIn(max = 104.dp)
+                        .widthIn(max = 360.dp)
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = slide.title,
-                    color = Color.White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.5.sp,
-                    textAlign = TextAlign.End
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = slide.tags,
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.End
                 )
