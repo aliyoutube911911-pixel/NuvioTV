@@ -15,8 +15,10 @@ import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateDpAsState
@@ -45,8 +47,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,8 +60,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -816,75 +835,207 @@ fun ProfileSelectionScreen(
     }
 }
 
+private data class ProfileShowcaseSlide(
+    val title: String,
+    val subtitle: String,
+    val tags: String,
+    val backdropUrl: String,
+    val accentColor: Color
+)
+
+private val DefaultProfileShowcaseSlides = listOf(
+    ProfileShowcaseSlide(
+        title = "STRANGER THINGS",
+        subtitle = "SERIES",
+        tags = "Sci-Fi • Supernatural • Mystery",
+        backdropUrl = "https://image.tmdb.org/t/p/w1280/56v2KjBlU4XaOv9rVYEQypROD7P.jpg",
+        accentColor = Color(0xFFB71C1C)
+    ),
+    ProfileShowcaseSlide(
+        title = "MONEY HEIST",
+        subtitle = "SERIES",
+        tags = "Crime • Thriller • Suspense",
+        backdropUrl = "https://image.tmdb.org/t/p/w1280/gFZriCkpJYSApPZEF3jhxL4yLzG.jpg",
+        accentColor = Color(0xFFD32F2F)
+    ),
+    ProfileShowcaseSlide(
+        title = "THE DARK KNIGHT",
+        subtitle = "MOVIE",
+        tags = "Action • Crime • Drama",
+        backdropUrl = "https://image.tmdb.org/t/p/w1280/dqK9Hag1054tghRQSqLSfrkvQnA.jpg",
+        accentColor = Color(0xFF1A237E)
+    ),
+    ProfileShowcaseSlide(
+        title = "INTERSTELLAR",
+        subtitle = "MOVIE",
+        tags = "Epic • Sci-Fi • Adventure",
+        backdropUrl = "https://image.tmdb.org/t/p/w1280/xJHokMbljvjADYdit5fK5VQsXEG.jpg",
+        accentColor = Color(0xFF0D47A1)
+    ),
+    ProfileShowcaseSlide(
+        title = "BREAKING BAD",
+        subtitle = "SERIES",
+        tags = "Gritty • Crime • Drama",
+        backdropUrl = "https://image.tmdb.org/t/p/w1280/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
+        accentColor = Color(0xFF1B5E20)
+    ),
+    ProfileShowcaseSlide(
+        title = "DUNE: PART TWO",
+        subtitle = "MOVIE",
+        tags = "Visually Striking • Sci-Fi • Epic",
+        backdropUrl = "https://image.tmdb.org/t/p/w1280/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg",
+        accentColor = Color(0xFFE65100)
+    )
+)
+
 @Composable
 private fun ProfileSelectionBackground(
     focusedAvatarColor: Color,
     profileBackground: ProfileBackgroundArtwork?
 ) {
-    val animatedAvatarColor by animateColorAsState(
-        targetValue = focusedAvatarColor,
-        animationSpec = tween(durationMillis = 520),
-        label = "focusedAvatarColor"
-    )
-    // Use fixed dark colors so the gradient is consistent.
-    // Otherwise, profile selector and splash screen needs to know about user template
-    val baseBg = Color(0xFF121212)
-    val baseBgElevated = NuvioPrimitives.neutral875
-    val gradientTop = lerp(baseBgElevated, animatedAvatarColor, 0.3f)
-    val gradientMid = lerp(baseBg, animatedAvatarColor, 0.14f)
-    val halfFadeStrong = animatedAvatarColor.copy(alpha = 0.26f)
-    val halfFadeSoft = animatedAvatarColor.copy(alpha = 0.08f)
+    val context = LocalContext.current
+    var slideIndex by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(6500L)
+            slideIndex = (slideIndex + 1) % DefaultProfileShowcaseSlides.size
+        }
+    }
 
-    AnimatedContent(
-        targetState = profileBackground,
-        transitionSpec = {
-            fadeIn(tween(320)) togetherWith fadeOut(tween(240))
-        },
-        contentKey = { background ->
-            when (background) {
-                is ProfileBackgroundArtwork.Catalog -> "catalog:${background.background.id}"
-                is ProfileBackgroundArtwork.Custom -> "custom:${background.url}"
-                null -> null
-            }
-        },
-        modifier = Modifier.fillMaxSize(),
-        label = "profileBackground"
-    ) { background ->
-        when (background) {
-            is ProfileBackgroundArtwork.Catalog -> ProfileBackgroundImage(
-                background = background.background,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize()
-            )
-            is ProfileBackgroundArtwork.Custom -> CustomProfileBackgroundImage(
-                imageUrl = background.url,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize()
-            )
-            null -> {
-                Box(
+    val currentSlide = DefaultProfileShowcaseSlides[slideIndex]
+    val infiniteTransition = rememberInfiniteTransition(label = "profileShowcaseKenBurns")
+    val kenBurnsScale by infiniteTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "kenBurnsScale"
+    )
+    val kenBurnsShiftX by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "kenBurnsShiftX"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        // Animated movies & series backdrop showcase
+        Crossfade(
+            targetState = slideIndex,
+            animationSpec = tween(durationMillis = 1000),
+            label = "profileShowcaseBackdrop",
+            modifier = Modifier.fillMaxSize()
+        ) { index ->
+            val slide = DefaultProfileShowcaseSlides[index]
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(slide.accentColor.copy(alpha = 0.45f), Color.Black)
+                        )
+                    )
+            ) {
+                AsyncImage(
+                    model = remember(context, slide.backdropUrl) {
+                        ImageRequest.Builder(context)
+                            .data(slide.backdropUrl)
+                            .size(1280, 720)
+                            .crossfade(false)
+                            .build()
+                    },
+                    contentDescription = slide.title,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to gradientTop,
-                                    0.42f to gradientMid,
-                                    1f to baseBg
-                                )
-                            )
+                        .graphicsLayer {
+                            scaleX = kenBurnsScale
+                            scaleY = kenBurnsScale
+                            translationX = kenBurnsShiftX
+                        }
+                )
+            }
+        }
+
+        // Netflix-style left-to-right dark gradient scrim for profile list legibility
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.96f),
+                            0.24f to Color.Black.copy(alpha = 0.86f),
+                            0.45f to Color.Black.copy(alpha = 0.45f),
+                            0.72f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.25f)
                         )
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to halfFadeStrong,
-                                    0.45f to halfFadeSoft,
-                                    0.72f to Color.Transparent,
-                                    1f to Color.Transparent
-                                )
-                            )
+                    )
+                )
+        )
+
+        // Bottom vignette for title & tags
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.25f),
+                            0.55f to Color.Transparent,
+                            0.85f to Color.Black.copy(alpha = 0.72f),
+                            1.0f to Color.Black.copy(alpha = 0.92f)
                         )
+                    )
+                )
+        )
+
+        // Bottom-right movie/series title & tags (like Netflix screenshot)
+        AnimatedContent(
+            targetState = currentSlide,
+            transitionSpec = {
+                fadeIn(tween(600)) togetherWith fadeOut(tween(400))
+            },
+            label = "profileShowcaseTitle",
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 56.dp, bottom = 44.dp)
+        ) { slide ->
+            Column(
+                horizontalAlignment = Alignment.End
+            ) {
+                Text(
+                    text = slide.subtitle,
+                    color = Color(0xFFE50914),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 3.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = slide.title,
+                    color = Color.White,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.5.sp,
+                    textAlign = TextAlign.End
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = slide.tags,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.End
                 )
             }
         }
@@ -909,64 +1060,294 @@ private fun ProfileSelectionMainContent(
     onProfileLongPress: (UserProfile) -> Unit,
     onAddProfileClick: () -> Unit
 ) {
+    val totalItems = profiles.size + if (canAddProfile) 1 else 0
+    val initialFocusIndex = remember(profiles, activeProfileId, canAddProfile) {
+        profiles.indexOfFirst { it.id == activeProfileId }
+            .takeIf { it >= 0 }
+            ?: if (profiles.isNotEmpty()) 0 else if (canAddProfile) 0 else -1
+    }
+    val focusRequesters = remember(totalItems) {
+        List(totalItems) { FocusRequester() }
+    }
+    var focusedIndex by remember(initialFocusIndex) { mutableStateOf(initialFocusIndex) }
+
+    LaunchedEffect(totalItems, initialFocusIndex, isManagementMode) {
+        repeat(2) { withFrameNanos { } }
+        if (focusRequesters.isNotEmpty() && initialFocusIndex in focusRequesters.indices) {
+            runCatching { focusRequesters[initialFocusIndex].requestFocus() }
+        }
+    }
+
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(
-                horizontal = ProfileSelectionSpacing.ScreenPaddingHorizontal,
-                vertical = ProfileSelectionSpacing.ScreenPaddingVertical
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .fillMaxHeight()
+            .widthIn(min = 340.dp, max = 460.dp)
+            .padding(start = 48.dp, top = 36.dp, bottom = 36.dp, end = 16.dp),
+        horizontalAlignment = Alignment.Start
     ) {
-        MemberBrandWordmark(
-            height = ProfileSelectionSpacing.LogoHeight,
-            contentDescription = stringResource(R.string.cd_nuvio_logo),
-            drawableOverride = brandWordmarkRes
-        )
+        // Top-left Netflix-style red brand wordmark + "Choose a Profile"
+        Column(modifier = Modifier.padding(start = 34.dp)) {
+            Text(
+                text = "NUVIO",
+                color = Color(0xFFE50914),
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.5.sp
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = if (isManagementMode) screenTitle else "Choose a Profile",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
 
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.LogoToHeading))
+        Spacer(modifier = Modifier.height(28.dp))
 
-        Text(
-            text = screenTitle,
-            color = NuvioTheme.colors.TextPrimary,
-            fontSize = 44.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp
-        )
+        if (profiles.isEmpty() && !canAddProfile) {
+            Text(
+                text = stringResource(R.string.profile_selection_empty),
+                color = NuvioTheme.colors.TextSecondary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 34.dp)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                itemsIndexed(profiles, key = { _, p -> p.id }) { index, profile ->
+                    val isRowFocused = focusedIndex == index
+                    val avatarUrl = profile.avatarUrl?.takeIf { it.isNotBlank() }
+                        ?: profile.avatarId?.let(avatarImageUrlsById::get)
+                    val isPinLocked = profilePinEnabled[profile.id] == true
 
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToSubheading))
+                    NetflixProfileRow(
+                        profile = profile,
+                        avatarImageUrl = avatarUrl,
+                        isPinLocked = isPinLocked,
+                        isFocused = isRowFocused,
+                        focusRequester = focusRequesters[index],
+                        onFocused = {
+                            focusedIndex = index
+                            onProfileFocused(profile)
+                        },
+                        onClick = { onProfileSelected(profile) },
+                        onEditClick = { onProfileLongPress(profile) }
+                    )
+                }
 
-        Text(
-            text = screenSubtitle,
-            color = NuvioTheme.colors.TextSecondary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium
-        )
+                if (canAddProfile) {
+                    item(key = "add_profile_button") {
+                        val addIndex = profiles.size
+                        val isAddFocused = focusedIndex == addIndex
+                        NetflixAddProfileRow(
+                            isFocused = isAddFocused,
+                            focusRequester = focusRequesters[addIndex],
+                            onFocused = {
+                                focusedIndex = addIndex
+                                onProfileFocused(null)
+                            },
+                            onClick = onAddProfileClick
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
-        Spacer(modifier = Modifier.weight(1f, fill = true))
+@Composable
+private fun NetflixProfileRow(
+    profile: UserProfile,
+    avatarImageUrl: String?,
+    isPinLocked: Boolean,
+    isFocused: Boolean,
+    focusRequester: FocusRequester,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    onEditClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val avatarSize by animateDpAsState(
+        targetValue = if (isFocused) 84.dp else 68.dp,
+        animationSpec = tween(durationMillis = 180, easing = ProfileCardFocusEasing),
+        label = "netflixProfileAvatarSize"
+    )
+    val avatarColor = remember(profile.avatarColorHex) {
+        parseProfileColor(profile.avatarColorHex)
+    }
+    val initial = remember(profile.name) {
+        profile.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "N"
+    }
 
-        ProfileGrid(
-            profiles = profiles,
-            activeProfileId = activeProfileId,
-            isManagementMode = isManagementMode,
-            canAddProfile = canAddProfile,
-            profilePinEnabled = profilePinEnabled,
-            avatarImageUrlsById = avatarImageUrlsById,
-            profileThemes = profileThemes,
-            onProfileFocused = onProfileFocused,
-            onProfileSelected = onProfileSelected,
-            onProfileLongPress = onProfileLongPress,
-            onAddProfileClick = onAddProfileClick
-        )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        // Edit pencil icon on left when focused (press Left or Menu/Long-press to edit)
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .clickable(onClick = onEditClick),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (isFocused) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit ${profile.name}",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
 
-        Spacer(modifier = Modifier.weight(1f, fill = true))
+        // Square-rounded avatar
+        Box(
+            modifier = Modifier
+                .size(avatarSize)
+                .clip(RoundedCornerShape(8.dp))
+                .background(avatarColor)
+                .then(
+                    if (isFocused) {
+                        Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
+                    } else {
+                        Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
+                    }
+                )
+                .focusRequester(focusRequester)
+                .onFocusChanged {
+                    if (it.isFocused) onFocused()
+                }
+                .onPreviewKeyEvent { event ->
+                    val isSelectKey = event.key == Key.DirectionCenter || event.key == Key.Enter
+                    if (event.type == KeyEventType.KeyDown && isSelectKey && event.nativeKeyEvent.repeatCount > 0) {
+                        onEditClick()
+                        true
+                    } else if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.DirectionLeft || event.key == Key.Menu)
+                    ) {
+                        onEditClick()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!avatarImageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = remember(context, avatarImageUrl) {
+                        ImageRequest.Builder(context)
+                            .data(avatarImageUrl)
+                            .size(256, 256)
+                            .crossfade(true)
+                            .build()
+                    },
+                    contentDescription = profile.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = initial,
+                    color = Color.White,
+                    fontSize = if (isFocused) 30.sp else 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
-        Text(
-            text = screenHint,
-            color = NuvioTheme.colors.TextTertiary.copy(alpha = 0.9f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium
-        )
+            if (isPinLocked) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(4.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.72f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
+        }
+
+        // Profile name to the right of the focused avatar
+        if (isFocused) {
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = profile.name,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 200.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NetflixAddProfileRow(
+    isFocused: Boolean,
+    focusRequester: FocusRequester,
+    onFocused: () -> Unit,
+    onClick: () -> Unit
+) {
+    val boxSize by animateDpAsState(
+        targetValue = if (isFocused) 80.dp else 68.dp,
+        animationSpec = tween(durationMillis = 180, easing = ProfileCardFocusEasing),
+        label = "netflixAddProfileSize"
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Spacer(modifier = Modifier.width(34.dp))
+        Box(
+            modifier = Modifier
+                .size(boxSize)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF141414).copy(alpha = 0.9f))
+                .border(
+                    width = if (isFocused) 2.5.dp else 1.5.dp,
+                    color = if (isFocused) Color.White else Color.White.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(8.dp)
+                )
+                .focusRequester(focusRequester)
+                .onFocusChanged {
+                    if (it.isFocused) onFocused()
+                }
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = "Add Profile",
+                tint = if (isFocused) Color.White else Color.White.copy(alpha = 0.75f),
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        if (isFocused) {
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(
+                text = "Add Profile",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
     }
 }
 

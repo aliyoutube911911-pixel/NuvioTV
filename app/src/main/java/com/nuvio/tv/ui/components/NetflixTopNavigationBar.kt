@@ -73,7 +73,7 @@ fun NetflixTopNavigationBar(
     itemFocusRequesters: Map<String, FocusRequester>,
     onProfileClick: () -> Unit,
     onNavigate: (String) -> Unit,
-    onMoveDownToContent: () -> Unit,
+    onMoveDownToContent: () -> Boolean,
     modifier: Modifier = Modifier
 ) {
     val searchItem = remember(drawerItems) {
@@ -100,7 +100,6 @@ fun NetflixTopNavigationBar(
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
                     onMoveDownToContent()
-                    true
                 } else {
                     false
                 }
@@ -187,7 +186,6 @@ private fun TopNavProfileAvatar(
                 if (enabled) {
                     Modifier
                         .onFocusChanged { isFocused = it.isFocused }
-                        .focusable()
                         .clickable(onClick = onClick)
                 } else {
                     Modifier
@@ -214,6 +212,7 @@ private fun TopNavProfileAvatar(
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(avatarImageUrl)
+                        .size(128, 128)
                         .crossfade(true)
                         .build(),
                     contentDescription = name,
@@ -256,7 +255,7 @@ private fun TopNavSearchButton(
 
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .background(bgColor)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -266,7 +265,6 @@ private fun TopNavSearchButton(
                 role = Role.Tab
                 selected = isSelected
             }
-            .focusable()
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -296,7 +294,7 @@ private fun TopNavPillTab(
 
     Box(
         modifier = Modifier
-            .height(32.dp)
+            .height(34.dp)
             .clip(RoundedCornerShape(50))
             .background(bgColor)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -306,7 +304,6 @@ private fun TopNavPillTab(
                 role = Role.Tab
                 selected = isSelected
             }
-            .focusable()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center

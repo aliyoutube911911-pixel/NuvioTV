@@ -1040,7 +1040,7 @@ fun ModernHomeContent(
             }
             val hasHeroCarousel = heroFeaturedItems.isNotEmpty()
             var isHeroCarouselActive by remember(hasHeroCarousel) {
-                mutableStateOf(hasHeroCarousel && !focusState.hasSavedFocus)
+                mutableStateOf(hasHeroCarousel)
             }
             val heroFocusRequester = remember { FocusRequester() }
             val contentFocusRequester = LocalContentFocusRequester.current
@@ -1053,7 +1053,7 @@ fun ModernHomeContent(
             }
 
             val topNavClearance = 72.dp
-            val heroCarouselHeight = remember(screenHeight) { screenHeight * 0.78f }
+            val heroCarouselHeight = remember(screenHeight) { screenHeight * 0.84f }
             val rowsViewportHeight = remember(screenHeight, isHeroCarouselActive) {
                 if (isHeroCarouselActive) {
                     (screenHeight - heroCarouselHeight).coerceAtLeast(120.dp)

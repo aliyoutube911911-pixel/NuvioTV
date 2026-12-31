@@ -1435,6 +1435,8 @@ private fun NetflixTopNavScaffold(
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var topBarHasFocus by remember { mutableStateOf(false) }
 
+    val focusManager = LocalFocusManager.current
+
     BackHandler(enabled = showTopBar && !topBarHasFocus) {
         val targetRoute = selectedDrawerRoute ?: drawerItems.firstOrNull()?.route
         val requester = targetRoute?.let { itemFocusRequesters[it] }
@@ -1450,7 +1452,7 @@ private fun NetflixTopNavScaffold(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        val topContentInset = if (showTopBar && currentRoute != Screen.Home.route) 68.dp else 0.dp
+        val topContentInset = if (showTopBar && currentRoute != Screen.Home.route) 72.dp else 0.dp
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1480,9 +1482,7 @@ private fun NetflixTopNavScaffold(
                 showProfileSelector = showProfileSelector,
                 itemFocusRequesters = itemFocusRequesters,
                 onProfileClick = {
-                    if (showProfileSelector) {
-                        onSwitchProfile()
-                    }
+                    onSwitchProfile()
                 },
                 onNavigate = { targetRoute ->
                     keyboardController?.hide()
@@ -1493,11 +1493,19 @@ private fun NetflixTopNavScaffold(
                         targetRoute = targetRoute
                     )
                     if (currentRoute == targetRoute) {
-                        runCatching { contentFocusRequester.requestFocus() }
+                        val focused = runCatching { contentFocusRequester.requestFocus() }.isSuccess
+                        if (!focused) {
+                            focusManager.moveFocus(FocusDirection.Down)
+                        }
                     }
                 },
                 onMoveDownToContent = {
-                    runCatching { contentFocusRequester.requestFocus() }
+                    val requested = runCatching { contentFocusRequester.requestFocus() }.isSuccess
+                    if (requested) {
+                        true
+                    } else {
+                        focusManager.moveFocus(FocusDirection.Down)
+                    }
                 },
                 modifier = Modifier
                     .align(Alignment.TopCenter)

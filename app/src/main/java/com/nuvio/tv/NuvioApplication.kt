@@ -153,23 +153,16 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 val memoryInfo = ActivityManager.MemoryInfo()
                 activityManager.getMemoryInfo(memoryInfo)
                 val totalRamMb = memoryInfo.totalMem / (1024 * 1024)
-                // Low-RAM devices (≤2GB): use 0.15 — larger cache reduces GC pressure
-                // from rapid bitmap eviction during scrolling.
-                // Mid-range devices (≤3GB): use 0.20 for decent image caching.
-                // Normal devices (>3GB): use 0.25 for snappy image loading.
-                // - allowHardware(false) keeps bitmaps on heap instead of GPU memory
                 val cachePercent = when {
-                    totalRamMb <= 2048 -> 0.15
-                    totalRamMb <= 3072 -> 0.20
+                    totalRamMb <= 2048 -> 0.12
+                    totalRamMb <= 3072 -> 0.18
                     else -> 0.25
                 }
-                // maxSizePercent takes the share of largeMemoryClass under largeHeap (512 MB on
-                // 1 GB TVs, ~77 MB of bitmaps), so when MemoryBudget sizes from a smaller heap on
-                // such a TV the cache takes its share from that heap too.
                 val budgetHeapBytes = MemoryBudget.heapMb * 1024L * 1024L
                 val builder = MemoryCache.Builder()
                 if (budgetHeapBytes < Runtime.getRuntime().maxMemory()) {
-                    builder.maxSizeBytes((budgetHeapBytes * cachePercent).toLong())
+                    val maxBytes = (budgetHeapBytes * cachePercent).toLong()
+                    builder.maxSizeBytes(if (totalRamMb <= 2048) maxBytes.coerceAtMost(48L * 1024 * 1024) else maxBytes)
                 } else {
                     builder.maxSizePercent(context, cachePercent)
                 }
@@ -184,8 +177,15 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             .crossfade(false)
             .precision(coil3.size.Precision.INEXACT)
             .allowHardware(false)
-            .allowRgb565(imagePerformancePreferences.rgb565Enabled)
-            .bitmapFactoryMaxParallelism(4)
+            .allowRgb565(
+                imagePerformancePreferences.rgb565Enabled || run {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    val mi = ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(mi)
+                    mi.totalMem <= 2048L * 1024L * 1024L
+                }
+            )
+            .bitmapFactoryMaxParallelism(3)
             .build()
     }
 }

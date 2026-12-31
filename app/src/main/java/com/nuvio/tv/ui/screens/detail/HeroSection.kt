@@ -156,19 +156,19 @@ fun HeroContentSection(
     val libraryAddPainter = rememberRawSvgPainter(rawIconRes = com.nuvio.tv.R.raw.library_add_plus)
     val trailerPainter = rememberRawSvgPainter(rawIconRes = com.nuvio.tv.R.raw.trailer_play_button)
 
-    // Compact Netflix TV logo sizing so background poster looks great
+    // Large Netflix TV logo sizing like Screenshot 3
     val logoHeight by animateDpAsState(
-        targetValue = if (isTrailerPlaying) 38.dp else 46.dp,
+        targetValue = if (isTrailerPlaying) 76.dp else 124.dp,
         animationSpec = tween(600),
         label = "logoHeight"
     )
     val logoBottomPadding by animateDpAsState(
-        targetValue = if (isTrailerPlaying) NuvioTheme.spacing.md else 6.dp,
+        targetValue = if (isTrailerPlaying) NuvioTheme.spacing.md else 8.dp,
         animationSpec = tween(600),
         label = "logoPadding"
     )
     val logoMaxWidth by animateFloatAsState(
-        targetValue = if (isTrailerPlaying) 0.18f else 0.22f,
+        targetValue = if (isTrailerPlaying) 0.34f else 0.46f,
         animationSpec = tween(600),
         label = "logoWidth"
     )
@@ -282,14 +282,15 @@ fun HeroContentSection(
                 ) {
                     Text(
                         text = meta.name.uppercase(),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                            letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp)
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = androidx.compose.ui.unit.TextUnit(36f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                            letterSpacing = androidx.compose.ui.unit.TextUnit(1.0f, androidx.compose.ui.unit.TextUnitType.Sp)
                         ),
                         color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
             }
