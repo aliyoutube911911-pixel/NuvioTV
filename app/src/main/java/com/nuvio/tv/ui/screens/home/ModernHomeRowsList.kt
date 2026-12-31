@@ -146,6 +146,7 @@ internal fun ModernHomeRowsList(
     onFocusedHeroMediaNonceChange: (Int) -> Unit,
     onExpansionInteractionNonceChange: (Int) -> Unit,
     blockLeftOnFirstExpandedItem: Boolean = false,
+    onMoveUpFromFirstRow: () -> Boolean = { false },
     modifier: Modifier = Modifier
 ) {
     // Unwrap StableRef wrappers for internal use (not passed to child composables)
@@ -296,10 +297,10 @@ internal fun ModernHomeRowsList(
                     val lastRowKey = carouselRows.list.lastOrNull()?.key
                     if (event.type == KeyEventType.KeyDown &&
                         event.key == Key.DirectionUp &&
-                        effectiveExpandEnabled &&
-                        expandedCatalogFocusKey.value != null &&
                         activeRowKey.value == firstRowKey
-                    ) return@onPreviewKeyEvent true
+                    ) {
+                        if (onMoveUpFromFirstRow()) return@onPreviewKeyEvent true
+                    }
                     if (event.type == KeyEventType.KeyDown &&
                         event.key == Key.DirectionDown &&
                         effectiveExpandEnabled &&

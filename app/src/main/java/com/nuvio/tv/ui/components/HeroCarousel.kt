@@ -102,6 +102,8 @@ fun HeroCarousel(
     mdbListShowOnHero: Boolean = false,
     mdbListRatingOrder: List<String> = com.nuvio.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER,
     descriptionAutoScrollEnabled: Boolean = false,
+    heroHeight: Dp = 400.dp,
+    onMoveDown: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) return
@@ -146,7 +148,7 @@ fun HeroCarousel(
                 else
                     Modifier.fillMaxWidth()
             )
-            .height(400.dp)
+            .height(heroHeight)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 isFocused = it.hasFocus || it.isFocused
@@ -164,6 +166,14 @@ fun HeroCarousel(
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
                     when (event.key) {
+                        Key.DirectionDown -> {
+                            if (onMoveDown != null) {
+                                onMoveDown()
+                                true
+                            } else {
+                                false
+                            }
+                        }
                         Key.DirectionLeft -> {
                             if (isRtl) {
                                 if (activeIndex < items.size - 1) { activeIndex++; true } else false

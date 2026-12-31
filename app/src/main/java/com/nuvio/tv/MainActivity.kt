@@ -1186,47 +1186,22 @@ open class MainActivity : ComponentActivity() {
                         }
                         Box(modifier = Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalNavViewModelStoreOwner provides navViewModelStoreOwner) {
-                                if (modernSidebarEnabled) {
-                                    ModernSidebarScaffold(
-                                        longPressBackHeld = longPressBackHeld,
-                                        navController = navController,
-                                        startDestination = startDestination,
-                                        currentRoute = currentRoute,
-                                        rootRoutes = rootRoutes,
-                                        drawerItems = drawerItems,
-                                        selectedDrawerRoute = selectedDrawerRoute,
-                                        selectedDrawerItem = selectedDrawerItem,
-                                        sidebarCollapsed = sidebarCollapsed,
-                                        modernSidebarBlurEnabled = modernSidebarBlurEnabled,
-                                        hideBuiltInHeaders = hideBuiltInHeadersForFloatingPill,
-                                        activeProfileName = activeProfile?.name ?: "",
-                                        activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
-                                        activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
-                                        showProfileSelector = profiles.size > 1,
-                                        onSwitchProfile = handleSwitchProfile,
-                                        onNavigate = { optimisticRoute = it },
-                                        onExitApp = handleExitApp
-                                    )
-                                } else {
-                                    LegacySidebarScaffold(
-                                        longPressBackHeld = longPressBackHeld,
-                                        navController = navController,
-                                        startDestination = startDestination,
-                                        currentRoute = currentRoute,
-                                        rootRoutes = rootRoutes,
-                                        drawerItems = drawerItems,
-                                        selectedDrawerRoute = selectedDrawerRoute,
-                                        sidebarCollapsed = sidebarCollapsed,
-                                        hideBuiltInHeaders = false,
-                                        activeProfileName = activeProfile?.name ?: "",
-                                        activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
-                                        activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
-                                        showProfileSelector = profiles.size > 1,
-                                        onSwitchProfile = handleSwitchProfile,
-                                        onNavigate = { optimisticRoute = it },
-                                        onExitApp = handleExitApp
-                                    )
-                                }
+                                NetflixTopNavScaffold(
+                                    navController = navController,
+                                    startDestination = startDestination,
+                                    currentRoute = currentRoute,
+                                    rootRoutes = rootRoutes,
+                                    drawerItems = drawerItems,
+                                    selectedDrawerRoute = selectedDrawerRoute,
+                                    hideBuiltInHeaders = false,
+                                    activeProfileName = activeProfile?.name ?: "",
+                                    activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
+                                    activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
+                                    showProfileSelector = profiles.size > 1,
+                                    onSwitchProfile = handleSwitchProfile,
+                                    onNavigate = { optimisticRoute = it },
+                                    onExitApp = handleExitApp
+                                )
                             }
 
                             val autoNextOverlay by externalPlaybackTracker.autoNextOverlay.collectAsState()
@@ -1434,6 +1409,101 @@ private fun SidebarFocusRecoveryEffect(
         val requester = drawerItemFocusRequesters[fallbackRoute] ?: return@LaunchedEffect
         repeat(2) { withFrameNanos { } }
         runCatching { requester.requestFocus() }
+    }
+}
+
+@Composable
+private fun NetflixTopNavScaffold(
+    navController: NavHostController,
+    startDestination: String,
+    currentRoute: String?,
+    rootRoutes: Set<String>,
+    drawerItems: List<DrawerItem>,
+    selectedDrawerRoute: String?,
+    hideBuiltInHeaders: Boolean,
+    activeProfileName: String,
+    activeProfileColorHex: String,
+    activeProfileAvatarImageUrl: String?,
+    showProfileSelector: Boolean,
+    onSwitchProfile: () -> Unit,
+    onNavigate: (String) -> Unit,
+    onExitApp: () -> Unit
+) {
+    val showTopBar = currentRoute in rootRoutes
+    val contentFocusRequester = remember { FocusRequester() }
+    val itemFocusRequesters = rememberDrawerItemFocusRequesters(drawerItems)
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    var topBarHasFocus by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showTopBar && !topBarHasFocus) {
+        val targetRoute = selectedDrawerRoute ?: drawerItems.firstOrNull()?.route
+        val requester = targetRoute?.let { itemFocusRequesters[it] }
+        if (requester != null) {
+            runCatching { requester.requestFocus() }
+        } else {
+            onExitApp()
+        }
+    }
+
+    BackHandler(enabled = showTopBar && topBarHasFocus) {
+        onExitApp()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        val topContentInset = if (showTopBar && currentRoute != Screen.Home.route) 68.dp else 0.dp
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topContentInset)
+        ) {
+            CompositionLocalProvider(
+                LocalSidebarExpanded provides false,
+                LocalRootContentInset provides 0.dp,
+                LocalContentFocusRequester provides contentFocusRequester
+            ) {
+                NuvioNavHost(
+                    navController = navController,
+                    startDestination = startDestination,
+                    hideBuiltInHeaders = hideBuiltInHeaders,
+                    discoverIsRoot = Screen.Discover.route in rootRoutes
+                )
+            }
+        }
+
+        if (showTopBar) {
+            com.nuvio.tv.ui.components.NetflixTopNavigationBar(
+                drawerItems = drawerItems,
+                selectedRoute = selectedDrawerRoute,
+                activeProfileName = activeProfileName,
+                activeProfileColorHex = activeProfileColorHex,
+                activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
+                showProfileSelector = showProfileSelector,
+                itemFocusRequesters = itemFocusRequesters,
+                onProfileClick = {
+                    if (showProfileSelector) {
+                        onSwitchProfile()
+                    }
+                },
+                onNavigate = { targetRoute ->
+                    keyboardController?.hide()
+                    onNavigate(targetRoute)
+                    navigateToDrawerRoute(
+                        navController = navController,
+                        currentRoute = currentRoute,
+                        targetRoute = targetRoute
+                    )
+                    if (currentRoute == targetRoute) {
+                        runCatching { contentFocusRequester.requestFocus() }
+                    }
+                },
+                onMoveDownToContent = {
+                    runCatching { contentFocusRequester.requestFocus() }
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .onFocusChanged { topBarHasFocus = it.hasFocus }
+            )
+        }
     }
 }
 

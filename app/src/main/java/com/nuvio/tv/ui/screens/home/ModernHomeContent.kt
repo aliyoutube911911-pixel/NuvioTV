@@ -345,16 +345,8 @@ fun ModernHomeContent(
             if (verticalRowListState.isScrollInProgress) return@LaunchedEffect
             val selection = focusedCatalogSelection.value ?: return@LaunchedEffect
             if (selection.payload !is ModernPayload.Catalog) return@LaunchedEffect
-            val expansionDelayMs = (uiState.focusedPosterBackdropExpandDelaySeconds.coerceAtLeast(0) * 1000L).coerceAtLeast(150L)
-            delay(expansionDelayMs)
             if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
-            if (shouldActivateFocusedPosterFlow &&
-                !isSidebarExpanded.value &&
-                !verticalRowListState.isScrollInProgress &&
-                focusedCatalogSelection.value?.focusKey == selection.focusKey
-            ) {
-                expandedCatalogFocusKey.value = selection.focusKey
-            }
+            expandedCatalogFocusKey.value = selection.focusKey
         }
 
         LaunchedEffect(
@@ -1032,16 +1024,43 @@ fun ModernHomeContent(
                 }
             }
 
-            val isFullScreenState = remember {
-                derivedStateOf { liveHeroSceneState.value.fullScreenBackdrop }
+            val localDensity = LocalDensity.current
+            val heroFeaturedItems = remember(uiState.heroItems, uiState.catalogRows) {
+                val primary = uiState.heroItems.take(5)
+                if (primary.isNotEmpty()) {
+                    primary
+                } else {
+                    uiState.catalogRows
+                        .asSequence()
+                        .flatMap { it.items.asSequence() }
+                        .distinctBy { it.id }
+                        .take(5)
+                        .toList()
+                }
             }
-            val isFullScreenLambda = remember {
-                { isFullScreenState.value }
+            val hasHeroCarousel = heroFeaturedItems.isNotEmpty()
+            var isHeroCarouselActive by remember(hasHeroCarousel) {
+                mutableStateOf(hasHeroCarousel && !focusState.hasSavedFocus)
+            }
+            val heroFocusRequester = remember { FocusRequester() }
+            val contentFocusRequester = LocalContentFocusRequester.current
+
+            LaunchedEffect(isHeroCarouselActive, hasHeroCarousel) {
+                if (isHeroCarouselActive && hasHeroCarousel) {
+                    repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+                    runCatching { heroFocusRequester.requestFocus() }
+                }
             }
 
-            val localDensity = LocalDensity.current
-            val rowsViewportHeightFraction = if (useLandscapePosters) 0.49f else 0.52f
-            val rowsViewportHeight = remember(screenHeight, rowsViewportHeightFraction) { screenHeight * rowsViewportHeightFraction }
+            val topNavClearance = 72.dp
+            val heroCarouselHeight = remember(screenHeight) { screenHeight * 0.78f }
+            val rowsViewportHeight = remember(screenHeight, isHeroCarouselActive) {
+                if (isHeroCarouselActive) {
+                    (screenHeight - heroCarouselHeight).coerceAtLeast(120.dp)
+                } else {
+                    (screenHeight - topNavClearance).coerceAtLeast(320.dp)
+                }
+            }
             val rowTitleLineHeight = MaterialTheme.typography.titleMedium.lineHeight
             val rowTitleHeight = remember(rowTitleLineHeight, localDensity) {
                 with(localDensity) {
@@ -1049,9 +1068,8 @@ fun ModernHomeContent(
                         .getOrDefault(NuvioTheme.spacing.xl)
                 }
             }
-            val heroBackdropHeight = remember(screenHeight, rowsViewportHeight, rowTitleHeight) { (screenHeight - rowsViewportHeight + rowTitleHeight + 14.dp).coerceAtMost(screenHeight) }
             val verticalRowBringIntoViewSpec = remember(localDensity, defaultBringIntoViewSpec) {
-                val topInsetPx = with(localDensity) { MODERN_ROW_HEADER_FOCUS_INSET.toPx() }
+                val topInsetPx = with(localDensity) { 12.dp.toPx() }
                 @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
                 object : BringIntoViewSpec {
                     override val scrollAnimationSpec: AnimationSpec<Float> = defaultBringIntoViewSpec.scrollAnimationSpec
@@ -1064,95 +1082,15 @@ fun ModernHomeContent(
                     }
                 }
             }
-            val contentFocusRequester = LocalContentFocusRequester.current
-            val heroMediaWidthPx = remember(screenWidth, localDensity, fullScreenBackdrop) {
-                with(localDensity) {
-                    if (fullScreenBackdrop) screenWidth.roundToPx()
-                    else (screenWidth * MODERN_HERO_MEDIA_WIDTH_FRACTION).roundToPx()
-                }.coerceAtLeast(1)
-            }
-            val heroMediaHeightPx = remember(heroBackdropHeight, screenHeight, localDensity, fullScreenBackdrop) {
-                with(localDensity) {
-                    if (fullScreenBackdrop) screenHeight.roundToPx()
-                    else heroBackdropHeight.roundToPx()
-                }.coerceAtLeast(1)
-            }
 
-            val heroMediaModifier = remember(heroBackdropHeight, screenHeight, fullScreenBackdrop) {
-                if (fullScreenBackdrop) {
-                    Modifier.align(Alignment.TopStart).fillMaxWidth().height(screenHeight)
-                } else {
-                    Modifier.align(Alignment.TopEnd).offset(x = NuvioTheme.spacing.huge).fillMaxWidth(MODERN_HERO_MEDIA_WIDTH_FRACTION).height(heroBackdropHeight)
-                }
-            }
-
-            val fullScreenBackdropUpdated by rememberUpdatedState(fullScreenBackdrop)
+            val heroTrailerFirstFrameRenderedUpdated by rememberUpdatedState(heroTrailerFirstFrameRendered)
             val shouldPlayCatalogHeroTrailerUpdated by rememberUpdatedState(shouldPlayCatalogHeroTrailerState.value)
             val shouldPlayCollectionHeroVideoUpdated by rememberUpdatedState(shouldPlayCollectionHeroVideoState.value)
-            val heroTrailerFirstFrameRenderedUpdated by rememberUpdatedState(heroTrailerFirstFrameRendered)
-
-            val onTrailerEndedLambda = remember {
-                {
-                    if (shouldPlayCollectionHeroVideoState.value && collectionHeroVideoPlaybackKey != null) {
-                        endedCollectionHeroVideoPlaybackKey = collectionHeroVideoPlaybackKey
-                    } else {
-                        expandedCatalogFocusKey.value = null
-                    }
-                }
-            }
-            val onFirstFrameRenderedLambda = remember { { heroTrailerFirstFrameRendered = true } }
-
-            ModernHeroSection(
-                heroSceneState = heroSceneStateLambda,
-                isFullScreen = isFullScreenLambda,
-                heroMediaWidthPx = heroMediaWidthPx,
-                heroMediaHeightPx = heroMediaHeightPx,
-                modifier = heroMediaModifier,
-                onTrailerEnded = onTrailerEndedLambda,
-                onFirstFrameRendered = onFirstFrameRenderedLambda
-            )
-
-            // Fade content rows when ANY hero media (catalog trailer or collection
-            // hero video) is playing in fullscreen — not just catalog trailers.
+            val fullScreenBackdropUpdated by rememberUpdatedState(fullScreenBackdrop)
             val trailerContentAlphaState = animateFloatAsState(
                 targetValue = if (fullScreenBackdropUpdated && (shouldPlayCatalogHeroTrailerUpdated || shouldPlayCollectionHeroVideoUpdated) && heroTrailerFirstFrameRenderedUpdated) 0f else 1f,
                 animationSpec = tween(durationMillis = 480),
                 label = "trailerContentFade"
-            )
-
-            val shouldPlayTrailerLambda = remember { { shouldPlayCatalogHeroTrailerUpdated || shouldPlayCollectionHeroVideoUpdated } }
-            val heroTrailerRenderedLambda = remember { { heroTrailerFirstFrameRenderedUpdated } }
-
-            val heroMetadataModifier = remember(rowHorizontalPadding, rowsViewportHeight) {
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = rowHorizontalPadding, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.none + rowsViewportHeight + NuvioTheme.spacing.lg)
-                    .fillMaxWidth(MODERN_HERO_TEXT_WIDTH_FRACTION)
-            }
-
-            HeroTitleBlock(
-                previewProvider = {
-                    val state = heroSceneStateLambda()
-                    if (isRapidHorizontalNav.value || state.enrichmentActive) null
-                    else state.preview
-                },
-                enrichmentActive = {
-                    if (isRapidHorizontalNav.value) false
-                    else heroSceneStateLambda().enrichmentActive
-                },
-                portraitMode = !useLandscapePosters,
-                showImdbRatings = uiState.homeImdbRatingsVisibility.showRatings,
-                mdbListShowOnHero = uiState.mdbListShowOnHero,
-                mdbListRatingOrder = uiState.mdbListRatingOrder,
-                trailerPlaying = {
-                    if (isRapidHorizontalNav.value) false
-                    else {
-                        val state = heroSceneStateLambda()
-                        state.fullScreenBackdrop && shouldPlayTrailerLambda() && heroTrailerRenderedLambda()
-                    }
-                },
-                descriptionAutoScrollEnabled = uiState.heroDescriptionAutoScrollEnabled,
-                modifier = heroMetadataModifier
             )
 
             val latestOnFocusedRowKeyChanged by rememberUpdatedState(onFocusedRowKeyChanged)
@@ -1160,8 +1098,6 @@ fun ModernHomeContent(
                 { key: String? ->
                     focusHolder.activeRowKey = key
                     activeRowKey.value = key
-                    // saveFocusState only runs on dispose, which a system Home press never
-                    // triggers, so report the focused row as it changes instead.
                     latestOnFocusedRowKeyChanged(key)
                 }
             }
@@ -1199,6 +1135,27 @@ fun ModernHomeContent(
             }
             val stableOnItemFocus = remember(onItemFocus) { { item: MetaPreview -> onItemFocus(item) } }
             val stableOnPreloadAdjacentItem = remember(onPreloadAdjacentItem) { { item: MetaPreview -> onPreloadAdjacentItem(item) } }
+
+            if (isHeroCarouselActive && hasHeroCarousel) {
+                com.nuvio.tv.ui.components.HeroCarousel(
+                    items = heroFeaturedItems.asStable(),
+                    showImdbRatings = uiState.homeImdbRatingsVisibility.showRatings,
+                    mdbListShowOnHero = uiState.mdbListShowOnHero,
+                    mdbListRatingOrder = uiState.mdbListRatingOrder,
+                    descriptionAutoScrollEnabled = uiState.heroDescriptionAutoScrollEnabled,
+                    heroHeight = heroCarouselHeight,
+                    focusRequester = heroFocusRequester,
+                    onItemClick = { item ->
+                        onNavigateToDetail(item.id, item.apiType, "")
+                    },
+                    onItemFocus = { item -> onItemFocus(item) },
+                    onMoveDown = {
+                        isHeroCarouselActive = false
+                        runCatching { contentFocusRequester.requestFocus() }
+                    },
+                    modifier = Modifier.align(Alignment.TopStart)
+                )
+            }
 
             ModernHomeRowsList(
                 carouselRows = carouselRows,
@@ -1270,10 +1227,23 @@ fun ModernHomeContent(
                 onFocusedHeroMediaNonceChange = onFocusedHeroMediaNonceChangeLambda,
                 onExpansionInteractionNonceChange = onExpansionInteractionNonceChangeLambda,
                 blockLeftOnFirstExpandedItem = blockLeftOnFirstExpandedItem,
+                onMoveUpFromFirstRow = {
+                    if (hasHeroCarousel) {
+                        isHeroCarouselActive = true
+                        true
+                    } else {
+                        false
+                    }
+                },
                 isVerticalRowsScrollingState = isVerticalRowsScrollingState,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .onFocusChanged { contentHasFocus.value = it.hasFocus }
+                    .onFocusChanged {
+                        contentHasFocus.value = it.hasFocus
+                        if (it.hasFocus && isHeroCarouselActive) {
+                            isHeroCarouselActive = false
+                        }
+                    }
             )
     }
 

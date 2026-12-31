@@ -5,6 +5,7 @@ package com.nuvio.tv.ui.screens.home
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -1059,6 +1060,71 @@ internal fun ModernRowSection(
                 }
             }
         }
+
+        val focusedIdx = rowFocusedIndex.value.coerceIn(0, (row.items.list.size - 1).coerceAtLeast(0))
+        val activeCatalogItem = if (isActiveRow()) {
+            row.items.list.getOrNull(focusedIdx)?.takeIf { it.payload is ModernPayload.Catalog }
+        } else {
+            null
+        }
+        val activeHeroPreview = activeCatalogItem?.let { item ->
+            val enriched = item.metaPreview?.id?.let { enrichedPreviews.value[it] }
+            if (enriched != null) {
+                item.heroPreview.copy(
+                    genres = if (enriched.genres.isNotEmpty()) enriched.genres.take(2).asStable() else item.heroPreview.genres,
+                    yearText = extractYearText(enriched.type, enriched.releaseInfo, enriched.released) ?: item.heroPreview.yearText,
+                    runtimeText = enriched.runtime?.takeIf { it.isNotBlank() } ?: item.heroPreview.runtimeText,
+                    ageRatingText = enriched.ageRating ?: item.heroPreview.ageRatingText,
+                    description = enriched.description ?: item.heroPreview.description
+                )
+            } else {
+                item.heroPreview
+            }
+        }
+
+        if (activeHeroPreview != null) {
+            Crossfade(
+                targetState = activeHeroPreview,
+                animationSpec = tween(durationMillis = 220),
+                label = "netflixRowMetaFade",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = rowStartPadding, top = NuvioTheme.spacing.sm, end = 52.dp)
+            ) { preview ->
+                val metaParts = remember(preview) {
+                    buildList {
+                        preview.contentTypeText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        preview.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        preview.yearText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        preview.runtimeText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        preview.ageRatingText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    }.joinToString("  •  ")
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(0.62f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (metaParts.isNotBlank()) {
+                        Text(
+                            text = metaParts,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = NuvioTheme.colors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    preview.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                        Text(
+                            text = desc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NuvioTheme.colors.TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1106,14 +1172,7 @@ private fun ModernCarouselCard(
     } else {
         cardWidth
     }
-    val animatedCardWidthState = if (focusedPosterBackdropExpandEnabled) {
-        animateDpAsState(
-            targetValue = targetCardWidth,
-            label = "modernCardWidth"
-        )
-    } else {
-        rememberUpdatedState(cardWidth)
-    }
+    val animatedCardWidthState = rememberUpdatedState(targetCardWidth)
     // Freeze the logo URL for row cards - enrichment updates must not cause flickering.
     // The first non-blank value wins and is never replaced.
     // Primary source of truth is the data-layer frozen value (survives navigation);
@@ -1408,20 +1467,26 @@ private fun ModernCarouselCard(
                                 .placeholderCardShimmer(effectivePlaceholderShimmerOffsetState)
                         )
                     } else if (hasImage) {
-                        AsyncImage(
-                            model = imageModel,
-                            contentDescription = item.title,
-                            modifier = Modifier.fillMaxSize(),
-                            placeholder = backgroundPainter,
-                            error = backgroundPainter,
-                            fallback = backgroundPainter,
-                            contentScale = imageContentScale,
-                            onError = {
-                                if (!item.metaPreview?.landscapePoster.isNullOrBlank() || !item.metaPreview?.rawPosterUrl.isNullOrBlank()) {
-                                    customPosterLoadFailed = true
+                        Crossfade(
+                            targetState = imageModel,
+                            animationSpec = tween(durationMillis = 220),
+                            label = "cardImageFade"
+                        ) { model ->
+                            AsyncImage(
+                                model = model,
+                                contentDescription = item.title,
+                                modifier = Modifier.fillMaxSize(),
+                                placeholder = backgroundPainter,
+                                error = backgroundPainter,
+                                fallback = backgroundPainter,
+                                contentScale = imageContentScale,
+                                onError = {
+                                    if (!item.metaPreview?.landscapePoster.isNullOrBlank() || !item.metaPreview?.rawPosterUrl.isNullOrBlank()) {
+                                        customPosterLoadFailed = true
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     } else if (isCollectionFolder && !payload?.coverEmoji.isNullOrBlank()) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
