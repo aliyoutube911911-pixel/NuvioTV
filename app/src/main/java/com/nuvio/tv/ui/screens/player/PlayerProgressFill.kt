@@ -27,9 +27,9 @@ internal fun Modifier.playerProgressFill(
     }
     val played = progress().coerceIn(0f, 1f)
     if (played > 0f) {
-        // Match the former child Box: its gradient spans the played width.
+        // Netflix-style solid red progress bar fill.
         inset(left = 0f, top = 0f, right = size.width * (1f - played), bottom = 0f) {
-            drawRoundRect(brush = playedBrush, cornerRadius = radius)
+            drawRoundRect(color = Color(0xFFE50914), cornerRadius = radius)
         }
     }
 }

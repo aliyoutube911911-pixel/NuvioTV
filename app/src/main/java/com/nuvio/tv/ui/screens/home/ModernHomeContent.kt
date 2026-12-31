@@ -1136,6 +1136,13 @@ fun ModernHomeContent(
             val stableOnItemFocus = remember(onItemFocus) { { item: MetaPreview -> onItemFocus(item) } }
             val stableOnPreloadAdjacentItem = remember(onPreloadAdjacentItem) { { item: MetaPreview -> onPreloadAdjacentItem(item) } }
 
+            val fullScreenHeroHeight = LocalConfiguration.current.screenHeightDp.dp
+            val rowsRevealProgress by animateFloatAsState(
+                targetValue = if (isHeroCarouselActive && hasHeroCarousel) 0f else 1f,
+                animationSpec = tween(durationMillis = 360),
+                label = "netflixRowsRevealProgress"
+            )
+
             if (isHeroCarouselActive && hasHeroCarousel) {
                 com.nuvio.tv.ui.components.HeroCarousel(
                     items = heroFeaturedItems.asStable(),
@@ -1143,7 +1150,7 @@ fun ModernHomeContent(
                     mdbListShowOnHero = uiState.mdbListShowOnHero,
                     mdbListRatingOrder = uiState.mdbListRatingOrder,
                     descriptionAutoScrollEnabled = uiState.heroDescriptionAutoScrollEnabled,
-                    heroHeight = heroCarouselHeight,
+                    heroHeight = fullScreenHeroHeight,
                     focusRequester = heroFocusRequester,
                     onItemClick = { item ->
                         onNavigateToDetail(item.id, item.apiType, "")
@@ -1153,7 +1160,9 @@ fun ModernHomeContent(
                         isHeroCarouselActive = false
                         runCatching { contentFocusRequester.requestFocus() }
                     },
-                    modifier = Modifier.align(Alignment.TopStart)
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .zIndex(2f)
                 )
             }
 
@@ -1238,6 +1247,10 @@ fun ModernHomeContent(
                 isVerticalRowsScrollingState = isVerticalRowsScrollingState,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
+                    .graphicsLayer {
+                        alpha = rowsRevealProgress
+                        translationY = (1f - rowsRevealProgress) * 96.dp.toPx()
+                    }
                     .onFocusChanged {
                         contentHasFocus.value = it.hasFocus
                         if (it.hasFocus && isHeroCarouselActive) {

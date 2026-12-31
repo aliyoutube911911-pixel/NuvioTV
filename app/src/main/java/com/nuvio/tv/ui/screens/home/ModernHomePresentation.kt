@@ -48,6 +48,7 @@ internal fun buildModernHomePresentation(
         val catalogRowLimit = maxCatalogRows?.coerceAtLeast(0)
         var renderedCatalogRows = 0
 
+        var pendingContinueWatchingRow: HeroCarouselRow? = null
         if (input.continueWatchingItems.isNotEmpty()) {
             val reuseContinueWatchingRow =
                 cache.continueWatchingRow != null &&
@@ -84,7 +85,7 @@ internal fun buildModernHomePresentation(
             cache.continueWatchingUseLandscapePosters = input.useLandscapePosters
             cache.continueWatchingShowImdbRatings = input.showImdbRatings
             cache.continueWatchingRow = continueWatchingRow
-            add(continueWatchingRow)
+            pendingContinueWatchingRow = continueWatchingRow
         } else {
             cache.continueWatchingItems = emptyList()
             cache.continueWatchingRow = null
@@ -321,6 +322,11 @@ internal fun buildModernHomePresentation(
                     add(placeholderRow)
                 }
             }
+        }
+
+        pendingContinueWatchingRow?.let { cwRow ->
+            val insertIndex = 2.coerceAtMost(size)
+            add(insertIndex, cwRow)
         }
 
         cache.catalogRows.keys.retainAll(activeCatalogKeys)
