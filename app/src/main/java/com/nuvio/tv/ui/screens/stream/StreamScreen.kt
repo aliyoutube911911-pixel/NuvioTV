@@ -469,11 +469,16 @@ fun StreamScreen(
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
+                    selectedStreamFilter = uiState.selectedStreamFilter,
+                    selectedStreamSort = uiState.selectedStreamSort,
+                    bestStreamRecommendation = uiState.bestStreamRecommendation,
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
                     badgePlacement = streamBadgeSettings.badgePlacement,
                     hasBadgeRules = streamBadgeSettings.rules.hasImport,
                     onAddonFilterSelected = { viewModel.onEvent(StreamScreenEvent.OnAddonFilterSelected(it)) },
+                    onStreamFilterSelected = { viewModel.onEvent(StreamScreenEvent.OnStreamFilterSelected(it)) },
+                    onStreamSortSelected = { viewModel.onEvent(StreamScreenEvent.OnStreamSortSelected(it)) },
                     onRefresh = { viewModel.onEvent(StreamScreenEvent.OnRefresh) },
                     sharedStream = sharedStream,
                     partySource = partySource,
@@ -588,7 +593,7 @@ internal fun StreamBackdrop(
         }
     }
     val imageAlpha by animateFloatAsState(
-        targetValue = if (isLoading) 0.7f else 0.5f,
+        targetValue = if (isLoading) 0.85f else 0.75f,
         animationSpec = tween(500),
         label = "backdrop_image_alpha"
     )
@@ -606,7 +611,7 @@ internal fun StreamBackdrop(
                     .fillMaxSize()
                     .graphicsLayer { alpha = imageAlpha },
                 contentScale = ContentScale.Crop,
-                alignment = Alignment.TopEnd
+                alignment = Alignment.Center
             )
         }
 
@@ -627,13 +632,11 @@ private fun StreamGradientLayer(
             .drawWithCache {
                 val combinedGradient = Brush.horizontalGradient(
                     colorStops = arrayOf(
-                        0.0f to bgColor,
-                        0.15f to bgColor.copy(alpha = 0.85f),
-                        0.30f to bgColor.copy(alpha = 0.40f),
-                        0.50f to bgColor.copy(alpha = 0.15f),
-                        0.70f to bgColor.copy(alpha = 0.40f),
-                        0.85f to bgColor.copy(alpha = 0.85f),
-                        1.0f to bgColor
+                        0.0f to bgColor.copy(alpha = 0.72f),
+                        0.22f to bgColor.copy(alpha = 0.38f),
+                        0.45f to bgColor.copy(alpha = 0.08f),
+                        0.68f to bgColor.copy(alpha = 0.25f),
+                        1.0f to bgColor.copy(alpha = 0.82f)
                     ),
                     startX = 0f,
                     endX = size.width
@@ -660,7 +663,6 @@ private fun LeftContentSection(
 ) {
     val context = LocalContext.current
     var logoLoadFailed by remember(logo) { mutableStateOf(false) }
-    val density = LocalDensity.current
     val logoModel = remember(context, logo) {
         logo?.let { image ->
             ImageRequest.Builder(context)
@@ -673,13 +675,13 @@ private fun LeftContentSection(
         listOfNotNull(genres, year).joinToString(" • ")
     }
     Box(
-        modifier = modifier.padding(start = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xl),
-        contentAlignment = Alignment.CenterStart
+        modifier = modifier.padding(start = 36.dp, end = NuvioTheme.spacing.lg, bottom = 36.dp),
+        contentAlignment = Alignment.BottomStart
     ) {
         Column(
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth(0.8f)
+            verticalArrangement = Arrangement.Bottom,
+            horizontalAlignment = Alignment.Start,
+            modifier = Modifier.fillMaxWidth(0.85f)
         ) {
             if (logoModel != null && !logoLoadFailed) {
                 AsyncImage(
@@ -687,45 +689,45 @@ private fun LeftContentSection(
                     contentDescription = title,
                     onError = { logoLoadFailed = true },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
+                        .fillMaxWidth(0.75f)
+                        .height(64.dp),
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.Center
+                    alignment = Alignment.CenterStart
                 )
             } else {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = NuvioTheme.colors.TextPrimary,
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Start
                 )
             }
 
             // Show episode info or movie info
             if (isEpisode && season != null && episode != null) {
                 // Episode info
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = stringResource(R.string.stream_episode_label, season, episode),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = NuvioTheme.extendedColors.textSecondary,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Start
                 )
                 if (episodeName != null) {
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = episodeName.localizeEpisodeTitle(LocalContext.current),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = NuvioTheme.colors.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Start
                     )
                 }
                 if (runtime != null) {
-                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
+                    Spacer(modifier = Modifier.height(4.dp))
                     val runtimeText = if (runtime >= 60) {
                         val hours = runtime / 60
                         val mins = runtime % 60
@@ -735,20 +737,20 @@ private fun LeftContentSection(
                     }
                     Text(
                         text = runtimeText,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = NuvioTheme.extendedColors.textSecondary,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Start
                     )
                 }
             } else {
                 // Movie info - genres and year
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
+                Spacer(modifier = Modifier.height(6.dp))
                 if (infoText.isNotEmpty()) {
                     Text(
                         text = infoText,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = NuvioTheme.extendedColors.textSecondary,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Start
                     )
                 }
             }
@@ -766,11 +768,16 @@ private fun RightStreamSection(
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
+    selectedStreamFilter: StreamFilterOption,
+    selectedStreamSort: StreamSortOption,
+    bestStreamRecommendation: BestStreamRecommendation?,
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
     hasBadgeRules: Boolean = false,
     onAddonFilterSelected: (String?) -> Unit,
+    onStreamFilterSelected: (StreamFilterOption) -> Unit,
+    onStreamSortSelected: (StreamSortOption) -> Unit,
     onRefresh: () -> Unit,
     sharedStream: SharedStream?,
     partySource: PartySource?,
@@ -952,6 +959,34 @@ private fun RightStreamSection(
                             debugTag = "StreamScreen"
                         )
                     }
+                }
+
+                // Stream quality/readiness filter & sort chips
+                if (!isLoading && (streams.isNotEmpty() || selectedStreamFilter != StreamFilterOption.ALL || selectedStreamSort != StreamSortOption.DEFAULT)) {
+                    StreamOptionFilterBar(
+                        selectedFilter = selectedStreamFilter,
+                        selectedSort = selectedStreamSort,
+                        onFilterSelected = {
+                            userMovedFromFirstResult = true
+                            onStreamFilterSelected(it)
+                        },
+                        onSortCycled = {
+                            val values = StreamSortOption.entries
+                            val next = values[(values.indexOf(selectedStreamSort) + 1) % values.size]
+                            userMovedFromFirstResult = true
+                            onStreamSortSelected(next)
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
+                }
+
+                // Best Stream Ready to Play Without Stopping recommendation banner
+                if (!isLoading && sharedStream == null && bestStreamRecommendation != null) {
+                    BestStreamBannerCard(
+                        recommendation = bestStreamRecommendation,
+                        onPlayBestClick = { onStreamSelected(bestStreamRecommendation.stream) }
+                    )
+                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
                 }
 
                 // Streams / loading / error / empty
@@ -1656,6 +1691,183 @@ internal fun PlayerChoiceDialog(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun StreamOptionFilterBar(
+    selectedFilter: StreamFilterOption,
+    selectedSort: StreamSortOption,
+    onFilterSelected: (StreamFilterOption) -> Unit,
+    onSortCycled: () -> Unit
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        item(key = "sort_cycle") {
+            var focused by remember { mutableStateOf(false) }
+            val isActive = selectedSort != StreamSortOption.DEFAULT
+            Card(
+                onClick = onSortCycled,
+                modifier = Modifier.onFocusChanged { focused = it.isFocused },
+                colors = CardDefaults.colors(
+                    containerColor = if (isActive) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
+                    focusedContainerColor = Color.White
+                ),
+                shape = CardDefaults.shape(shape = RoundedCornerShape(50)),
+                border = CardDefaults.border(
+                    border = Border(
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = if (isActive) 0.45f else 0.16f)),
+                        shape = RoundedCornerShape(50)
+                    ),
+                    focusedBorder = Border(
+                        border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                        shape = RoundedCornerShape(50)
+                    )
+                ),
+                scale = CardDefaults.scale(focusedScale = 1.04f)
+            ) {
+                Text(
+                    text = "Sort: ${selectedSort.label}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (focused) Color.Black else Color.White,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        items(StreamFilterOption.entries, key = { it.name }) { option ->
+            var focused by remember { mutableStateOf(false) }
+            val isSelected = selectedFilter == option
+            Card(
+                onClick = { onFilterSelected(option) },
+                modifier = Modifier.onFocusChanged { focused = it.isFocused },
+                colors = CardDefaults.colors(
+                    containerColor = if (isSelected) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.08f),
+                    focusedContainerColor = Color.White
+                ),
+                shape = CardDefaults.shape(shape = RoundedCornerShape(50)),
+                border = CardDefaults.border(
+                    border = Border(
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = if (isSelected) 0.8f else 0.16f)),
+                        shape = RoundedCornerShape(50)
+                    ),
+                    focusedBorder = Border(
+                        border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                        shape = RoundedCornerShape(50)
+                    )
+                ),
+                scale = CardDefaults.scale(focusedScale = 1.04f)
+            ) {
+                Text(
+                    text = option.label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (focused || isSelected) Color.Black else Color.White.copy(alpha = 0.88f),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun BestStreamBannerCard(
+    recommendation: BestStreamRecommendation,
+    onPlayBestClick: () -> Unit
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val accentGreen = Color(0xFF34C759) // Apple TV green accent
+    val streamTitle = remember(recommendation.stream) {
+        recommendation.stream.name?.takeIf { it.isNotBlank() }
+            ?: recommendation.stream.title?.takeIf { it.isNotBlank() }
+            ?: recommendation.stream.addonName
+    }
+
+    Card(
+        onClick = onPlayBestClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { isFocused = it.isFocused },
+        colors = CardDefaults.colors(
+            containerColor = accentGreen.copy(alpha = 0.14f),
+            focusedContainerColor = Color.White
+        ),
+        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md)),
+        border = CardDefaults.border(
+            border = Border(
+                border = BorderStroke(1.dp, accentGreen.copy(alpha = 0.55f)),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            ),
+            focusedBorder = Border(
+                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            )
+        ),
+        scale = CardDefaults.scale(focusedScale = 1.01f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (isFocused) Color.Black else accentGreen)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "BEST STREAM",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (isFocused) Color.White else Color.Black
+                        )
+                    }
+                    Text(
+                        text = recommendation.summaryLabel(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (isFocused) Color.Black.copy(alpha = 0.8f) else accentGreen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = "${recommendation.stream.addonName} • $streamTitle",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = if (isFocused) Color.Black else Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isFocused) Color.Black else Color.White)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "Play Now",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = if (isFocused) Color.White else Color.Black
+                )
             }
         }
     }

@@ -2213,43 +2213,37 @@ private fun MetaDetailsContent(
 
     val leftGradientBitmap = remember(backgroundColor, backdropWidthPx, backdropHeightPx, isRtl) {
         val w = backdropWidthPx.coerceAtLeast(1)
-        val h = backdropHeightPx.coerceAtLeast(1)
         val transparent = backgroundColor.copy(alpha = 0f).toArgb()
         val bmp = android.graphics.Bitmap.createBitmap(w, 2, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bmp)
-        val fadeWidth = w * 0.78f
+        // Subtle bottom-left / side vignette only so the whole background poster stays clear
+        val fadeWidth = w * 0.42f
         val shader = if (isRtl) {
             android.graphics.LinearGradient(
                 w.toFloat(), 0f, w - fadeWidth, 0f,
                 intArrayOf(
-                    backgroundColor.copy(alpha = 1f).toArgb(),
-                    backgroundColor.copy(alpha = 0.95f).toArgb(),
-                    backgroundColor.copy(alpha = 0.84f).toArgb(),
-                    backgroundColor.copy(alpha = 0.70f).toArgb(),
-                    backgroundColor.copy(alpha = 0.52f).toArgb(),
-                    backgroundColor.copy(alpha = 0.34f).toArgb(),
-                    backgroundColor.copy(alpha = 0.18f).toArgb(),
-                    backgroundColor.copy(alpha = 0.07f).toArgb(),
+                    backgroundColor.copy(alpha = 0.68f).toArgb(),
+                    backgroundColor.copy(alpha = 0.54f).toArgb(),
+                    backgroundColor.copy(alpha = 0.38f).toArgb(),
+                    backgroundColor.copy(alpha = 0.22f).toArgb(),
+                    backgroundColor.copy(alpha = 0.10f).toArgb(),
                     transparent
                 ),
-                floatArrayOf(0f, 0.10f, 0.22f, 0.36f, 0.52f, 0.66f, 0.78f, 0.90f, 1f),
+                floatArrayOf(0f, 0.20f, 0.42f, 0.65f, 0.84f, 1f),
                 android.graphics.Shader.TileMode.CLAMP
             )
         } else {
             android.graphics.LinearGradient(
                 0f, 0f, fadeWidth, 0f,
                 intArrayOf(
-                    backgroundColor.copy(alpha = 1f).toArgb(),
-                    backgroundColor.copy(alpha = 0.95f).toArgb(),
-                    backgroundColor.copy(alpha = 0.84f).toArgb(),
-                    backgroundColor.copy(alpha = 0.70f).toArgb(),
-                    backgroundColor.copy(alpha = 0.52f).toArgb(),
-                    backgroundColor.copy(alpha = 0.34f).toArgb(),
-                    backgroundColor.copy(alpha = 0.18f).toArgb(),
-                    backgroundColor.copy(alpha = 0.07f).toArgb(),
+                    backgroundColor.copy(alpha = 0.68f).toArgb(),
+                    backgroundColor.copy(alpha = 0.54f).toArgb(),
+                    backgroundColor.copy(alpha = 0.38f).toArgb(),
+                    backgroundColor.copy(alpha = 0.22f).toArgb(),
+                    backgroundColor.copy(alpha = 0.10f).toArgb(),
                     transparent
                 ),
-                floatArrayOf(0f, 0.10f, 0.22f, 0.36f, 0.52f, 0.66f, 0.78f, 0.90f, 1f),
+                floatArrayOf(0f, 0.20f, 0.42f, 0.65f, 0.84f, 1f),
                 android.graphics.Shader.TileMode.CLAMP
             )
         }
@@ -2259,26 +2253,24 @@ private fun MetaDetailsContent(
         bmp.asImageBitmap()
     }
     val bottomGradientBitmap = remember(backgroundColor, backdropWidthPx, backdropHeightPx) {
-        val w = backdropWidthPx.coerceAtLeast(1)
         val h = backdropHeightPx.coerceAtLeast(1)
         val transparent = backgroundColor.copy(alpha = 0f).toArgb()
         val bmp = android.graphics.Bitmap.createBitmap(2, h, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bmp)
-        val startY = h * 0.38f
+        // Keep the upper 68% of the background poster completely clear
+        val startY = h * 0.68f
         val shader = android.graphics.LinearGradient(
             0f, startY, 0f, h.toFloat(),
             intArrayOf(
                 transparent,
-                backgroundColor.copy(alpha = 0.05f).toArgb(),
-                backgroundColor.copy(alpha = 0.18f).toArgb(),
-                backgroundColor.copy(alpha = 0.38f).toArgb(),
-                backgroundColor.copy(alpha = 0.60f).toArgb(),
-                backgroundColor.copy(alpha = 0.78f).toArgb(),
-                backgroundColor.copy(alpha = 0.91f).toArgb(),
-                backgroundColor.copy(alpha = 0.97f).toArgb(),
+                backgroundColor.copy(alpha = 0.12f).toArgb(),
+                backgroundColor.copy(alpha = 0.32f).toArgb(),
+                backgroundColor.copy(alpha = 0.58f).toArgb(),
+                backgroundColor.copy(alpha = 0.82f).toArgb(),
+                backgroundColor.copy(alpha = 0.96f).toArgb(),
                 backgroundColor.copy(alpha = 1f).toArgb()
             ),
-            floatArrayOf(0f, 0.10f, 0.22f, 0.36f, 0.52f, 0.66f, 0.78f, 0.90f, 1f),
+            floatArrayOf(0f, 0.18f, 0.36f, 0.56f, 0.74f, 0.90f, 1f),
             android.graphics.Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, 2f, h.toFloat(), android.graphics.Paint().apply {
@@ -3301,7 +3293,7 @@ private fun BackdropLayer(
                 modifier = Modifier.fillMaxSize(),
                 alpha = backdropAlphaState.value,
                 contentScale = ContentScale.Crop,
-                alignment = Alignment.TopEnd
+                alignment = Alignment.Center
             )
         }
         AsyncImage(
@@ -3311,7 +3303,7 @@ private fun BackdropLayer(
             alpha = backdropAlphaState.value,
             onSuccess = { showHeroBackdropUnderlay = false },
             contentScale = ContentScale.Crop,
-            alignment = Alignment.TopEnd
+            alignment = Alignment.Center
         )
         TrailerPlayer(
             trailerUrl = trailerUrl,
