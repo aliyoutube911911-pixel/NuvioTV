@@ -126,6 +126,7 @@ fun HeroContentSection(
     showFullReleaseDate: Boolean = true,
     isTrailerPlaying: Boolean = false,
     playButtonFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
     restorePlayFocusToken: Int = 0,
     onHeroActionFocused: () -> Unit = {},
     onPlayFocusRestored: () -> Unit = {},
@@ -133,8 +134,11 @@ fun HeroContentSection(
     onTruncationChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isSeriesApi = remember(meta.apiType) {
-        meta.apiType.equals("series", ignoreCase = true) || meta.apiType.equals("tv", ignoreCase = true)
+    val isSeriesApi = remember(meta.apiType, meta.type, meta.videos) {
+        meta.apiType.equals("series", ignoreCase = true) ||
+            meta.apiType.equals("tv", ignoreCase = true) ||
+            meta.type == ContentType.SERIES ||
+            meta.videos.isNotEmpty()
     }
     val logoModel = remember(context, meta.logo) {
         meta.logo?.let { logo ->
@@ -151,59 +155,113 @@ fun HeroContentSection(
             !(isTrailerPlaying && hideLogoDuringTrailer)
     val libraryAddPainter = rememberRawSvgPainter(rawIconRes = com.nuvio.tv.R.raw.library_add_plus)
     val trailerPainter = rememberRawSvgPainter(rawIconRes = com.nuvio.tv.R.raw.trailer_play_button)
-    val strCreator = stringResource(R.string.hero_creator)
-    val strDirector = stringResource(R.string.hero_director)
-    val strWriter = stringResource(R.string.hero_writer)
-    val creditLine = remember(meta.director, meta.writer, isSeriesApi) {
-        val directorLine = meta.director.takeIf { it.isNotEmpty() }?.joinToString(", ")
-        val writerLine = meta.writer.takeIf { it.isNotEmpty() }?.joinToString(", ")
-        when {
-            !directorLine.isNullOrBlank() -> {
-                if (isSeriesApi) strCreator.format(directorLine) else strDirector.format(directorLine)
-            }
-            !writerLine.isNullOrBlank() -> strWriter.format(writerLine)
-            else -> null
-        }
-    }
 
-    // Compact Apple TV-inspired logo sizing and bottom-left placement
+    // Compact Netflix TV logo sizing so background poster looks great
     val logoHeight by animateDpAsState(
-        targetValue = if (isTrailerPlaying) 48.dp else 56.dp,
+        targetValue = if (isTrailerPlaying) 38.dp else 46.dp,
         animationSpec = tween(600),
         label = "logoHeight"
     )
     val logoBottomPadding by animateDpAsState(
-        targetValue = if (isTrailerPlaying) NuvioTheme.spacing.lg else 10.dp,
+        targetValue = if (isTrailerPlaying) NuvioTheme.spacing.md else 6.dp,
         animationSpec = tween(600),
         label = "logoPadding"
     )
     val logoMaxWidth by animateFloatAsState(
-        targetValue = if (isTrailerPlaying) 0.22f else 0.26f,
+        targetValue = if (isTrailerPlaying) 0.18f else 0.22f,
         animationSpec = tween(600),
         label = "logoWidth"
     )
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val heroHeight by animateDpAsState(
-        targetValue = if (isTrailerPlaying) maxOf(540.dp, screenHeight) else maxOf(520.dp, screenHeight * 0.90f),
+        targetValue = if (isTrailerPlaying) maxOf(500.dp, screenHeight - 48.dp) else maxOf(460.dp, screenHeight - 54.dp),
         animationSpec = tween(600),
         label = "heroHeight"
     )
-    Column(
+
+    // Compact metadata line (e.g. "S1: E1 • Episode 1 • 48m • 18+" or "2024 • 2h 10m • 16+")
+    val compactMetadataLine = remember(meta, nextEpisode, nextToWatch, isSeriesApi) {
+        val parts = mutableListOf<String>()
+        if (isSeriesApi && nextEpisode != null) {
+            val s = nextToWatch?.nextSeason ?: nextEpisode.season ?: 1
+            val e = nextToWatch?.nextEpisode ?: nextEpisode.episode ?: 1
+            parts.add("S$s: E$e")
+            nextEpisode.title?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+            nextEpisode.runtime?.takeIf { it > 0 }?.let { parts.add("${it}m") }
+                ?: meta.runtime?.let { formatRuntime(it) }?.let { parts.add(it) }
+        } else {
+            formatYearRange(meta.releaseInfo)?.let { parts.add(it) }
+            meta.runtime?.let { formatRuntime(it) }?.let { parts.add(it) }
+        }
+        meta.ageRating?.trim()?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
+        parts.joinToString("  •  ")
+    }
+
+    // Secondary subtle line (genres / credits)
+    val secondarySubLine = remember(meta.genres, meta.director, meta.writer, isSeriesApi) {
+        val genres = meta.genres.take(3).joinToString(" • ") { localizedGenreLabel(context, it) }
+        val credit = meta.director.takeIf { it.isNotEmpty() }?.take(2)?.joinToString(", ")
+        when {
+            genres.isNotBlank() && !credit.isNullOrBlank() -> "$genres  •  $credit"
+            genres.isNotBlank() -> genres
+            !credit.isNullOrBlank() -> credit
+            else -> null
+        }
+    }
+
+    // Compute resume progress & remaining minutes for Netflix-style Resume pill
+    val resumeProgressFraction = remember(nextToWatch) {
+        if (nextToWatch?.isResume == true) {
+            val wp = nextToWatch.watchProgress
+            when {
+                wp != null && wp.duration > 0L && wp.position > 0L ->
+                    (wp.position.toFloat() / wp.duration.toFloat()).coerceIn(0.02f, 0.98f)
+                wp != null && wp.progressPercentage > 0f ->
+                    wp.progressPercentage.coerceIn(0.02f, 0.98f)
+                else -> null
+            }
+        } else null
+    }
+    val resumeRemainingText = remember(nextToWatch) {
+        if (nextToWatch?.isResume == true) {
+            val wp = nextToWatch.watchProgress
+            if (wp != null && wp.duration > wp.position && wp.duration > 0L) {
+                val remMs = wp.duration - wp.position
+                val remMin = ((remMs + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+                if (remMin >= 60) "${remMin / 60}h ${remMin % 60}m left" else "${remMin}m left"
+            } else null
+        } else null
+    }
+
+    // Bottom-right subtle callout pills (compact, like Netflix TV screenshot)
+    val calloutPills = remember(meta.imdbRating, tmdbRating, meta.genres, meta.status, hideMetaInfoImdb) {
+        buildList {
+            if (!hideMetaInfoImdb && meta.imdbRating != null) {
+                add("★ IMDb ${String.format(Locale.US, "%.1f", meta.imdbRating)}")
+            } else if (tmdbRating != null) {
+                add("★ ${(tmdbRating * 10).toInt()}% Match")
+            }
+            meta.genres.firstOrNull()?.let { firstGenre ->
+                add(localizedGenreLabel(context, firstGenre))
+            }
+        }.take(2)
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(heroHeight),
-        verticalArrangement = Arrangement.Bottom
+            .height(heroHeight)
     ) {
+        // Bottom-left compact hero stack
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(
-                    animationSpec = tween(600)
-                )
-                .padding(start = 36.dp, end = 36.dp, bottom = 22.dp),
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(0.56f)
+                .animateContentSize(animationSpec = tween(500))
+                .padding(start = 36.dp, end = 24.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
-            // Logo/Title — compact Apple TV style at bottom-left
+            // Logo / Title
             if (shouldShowLogo) {
                 AsyncImage(
                     model = logoModel,
@@ -211,32 +269,31 @@ fun HeroContentSection(
                     onError = { logoLoadFailed = true },
                     modifier = Modifier
                         .height(logoHeight)
-                        .fillMaxWidth(logoMaxWidth)
+                        .fillMaxWidth(logoMaxWidth / 0.56f)
                         .padding(bottom = logoBottomPadding),
                     contentScale = ContentScale.Fit,
                     alignment = Alignment.CenterStart
                 )
             } else {
-                // Text title hides entirely during trailer
                 AnimatedVisibility(
                     visible = !isTrailerPlaying,
                     enter = fadeIn(tween(NuvioMotion.tokens.durations.overlay)),
                     exit = fadeOut(tween(NuvioMotion.tokens.durations.overlay))
                 ) {
                     Text(
-                        text = meta.name,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = NuvioTheme.colors.TextPrimary,
+                        text = meta.name.uppercase(),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                            letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp)
+                        ),
+                        color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .fillMaxWidth(0.42f)
-                            .padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
             }
 
-            // Everything below the logo fades out during trailer
             AnimatedVisibility(
                 visible = isTrailerPlaying && !hideLogoDuringTrailer,
                 enter = fadeIn(tween(600)),
@@ -244,29 +301,80 @@ fun HeroContentSection(
             ) {
                 Text(
                     text = stringResource(R.string.hero_press_back_trailer),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = NuvioTheme.colors.TextTertiary,
-                    modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)
+                    modifier = Modifier.padding(bottom = NuvioTheme.spacing.xs)
                 )
             }
 
-            // Everything below the logo fades out during trailer
+            // Metadata + Description + Compact Buttons fade out during trailer
             AnimatedVisibility(
                 visible = !isTrailerPlaying,
                 enter = fadeIn(tween(NuvioMotion.tokens.durations.overlay)),
                 exit = fadeOut(tween(NuvioMotion.tokens.durations.overlay))
             ) {
                 Column {
+                    if (compactMetadataLine.isNotBlank()) {
+                        Text(
+                            text = compactMetadataLine,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                            ),
+                            color = Color.White.copy(alpha = 0.92f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+
+                    meta.description?.takeIf { it.isNotBlank() }?.let { description ->
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                textDirection = description.contentTextDirection()
+                            ),
+                            color = Color.White.copy(alpha = 0.86f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth(0.76f)
+                                .padding(bottom = 4.dp)
+                        )
+                    }
+
+                    if (!secondarySubLine.isNullOrBlank()) {
+                        Text(
+                            text = secondarySubLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.62f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth(0.76f)
+                                .padding(bottom = 10.dp)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    // Compact Netflix Action Buttons Row
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         PlayButton(
-                            text = if (isPlayEnabled) nextToWatch?.displayText else stringResource(R.string.playback_unavailable),
+                            text = when {
+                                !isPlayEnabled -> stringResource(R.string.playback_unavailable)
+                                nextToWatch?.isResume == true -> "Resume"
+                                else -> nextToWatch?.displayText ?: stringResource(R.string.hero_play)
+                            },
+                            resumeProgress = resumeProgressFraction,
+                            resumeRemainingText = resumeRemainingText,
                             enabled = isPlayEnabled,
                             onClick = onPlayClick,
                             onLongPress = onPlayLongPress,
                             focusRequester = playButtonFocusRequester,
+                            downFocusRequester = downFocusRequester,
                             restoreFocusToken = restorePlayFocusToken,
                             onFocusRestored = {
                                 onHeroActionFocused()
@@ -276,35 +384,25 @@ fun HeroContentSection(
 
                         ActionIconButton(
                             icon = if (isInLibrary) Icons.Default.Check else null,
-                            painter = if (!isInLibrary) {
-                                libraryAddPainter
-                            } else {
-                                null
-                            },
+                            painter = if (!isInLibrary) libraryAddPainter else null,
                             contentDescription = if (isInLibrary) stringResource(R.string.hero_remove_from_library) else stringResource(R.string.hero_add_to_library),
                             onClick = onToggleLibrary,
                             onLongPress = onLibraryLongPress,
+                            downFocusRequester = downFocusRequester,
                             onFocused = onHeroActionFocused
                         )
 
                         if (meta.isWatchedAsOneItem()) {
                             ActionIconButton(
-                                icon = if (isMovieWatched) {
-                                    Icons.Default.Visibility
-                                } else {
-                                    Icons.Default.VisibilityOff
-                                },
-                                contentDescription = if (isMovieWatched) {
-                                    stringResource(R.string.hero_mark_unwatched)
-                                } else {
-                                    stringResource(R.string.hero_mark_watched)
-                                },
+                                icon = if (isMovieWatched) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = if (isMovieWatched) stringResource(R.string.hero_mark_unwatched) else stringResource(R.string.hero_mark_watched),
                                 onClick = onToggleMovieWatched,
                                 enabled = !isMovieWatchedPending,
                                 selected = isMovieWatched,
                                 toggleable = true,
                                 selectedContainerColor = Color.White,
                                 selectedContentColor = Color.Black,
+                                downFocusRequester = downFocusRequester,
                                 onFocused = onHeroActionFocused
                             )
                         }
@@ -314,6 +412,7 @@ fun HeroContentSection(
                                 painter = trailerPainter,
                                 contentDescription = stringResource(R.string.hero_play_trailer),
                                 onClick = onTrailerClick,
+                                downFocusRequester = downFocusRequester,
                                 onFocused = onHeroActionFocused
                             )
                         }
@@ -326,52 +425,49 @@ fun HeroContentSection(
                                 ),
                                 onClick = { if (!shuffleActionPending) onRandomEpisodeClick() },
                                 focusRequester = randomEpisodeFocusRequester,
+                                downFocusRequester = downFocusRequester,
                                 onFocused = onHeroActionFocused
                             )
                         }
                     }
+                }
+            }
+        }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Director/Writer line above description
-                    if (!creditLine.isNullOrBlank()) {
+        // Bottom-right subtle Netflix-style info pills
+        AnimatedVisibility(
+            visible = !isTrailerPlaying && calloutPills.isNotEmpty(),
+            enter = fadeIn(tween(NuvioMotion.tokens.durations.overlay)),
+            exit = fadeOut(tween(NuvioMotion.tokens.durations.overlay)),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 36.dp, bottom = 14.dp)
+        ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                calloutPills.forEach { label ->
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = Color.Black.copy(alpha = 0.52f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
                         Text(
-                            text = creditLine,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                textDirection = creditLine.contentTextDirection()
-                            ),
-                            color = NuvioTheme.extendedColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(0.42f)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-
-                    if (mdbListRatings?.isEmpty() == false) {
-                        MDBListRatingsRow(ratings = mdbListRatings, order = mdbListRatingOrder)
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    meta.description?.let { description ->
-                        SynopsisDescription(
-                            description = description,
-                            onShowFullDescription = onShowFullDescription,
-                            upFocusRequester = playButtonFocusRequester,
-                            onFocused = onHeroActionFocused,
-                            onTruncationChanged = onTruncationChanged,
-                            modifier = Modifier
-                                .fillMaxWidth(0.42f)
-                                .padding(bottom = 8.dp)
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.88f),
+                            maxLines = 1
                         )
                     }
-
-                    MetaInfoRow(
-                        meta = meta,
-                        hideImdbRating = hideMetaInfoImdb,
-                        showFullReleaseDate = showFullReleaseDate,
-                        tmdbRating = tmdbRating
-                    )
                 }
             }
         }
@@ -382,11 +478,14 @@ fun HeroContentSection(
 @Composable
 internal fun PlayButton(
     text: String?,
+    resumeProgress: Float? = null,
+    resumeRemainingText: String? = null,
     enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongPress: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
     restoreFocusToken: Int = 0,
     onFocusRestored: () -> Unit = {}
 ) {
@@ -449,7 +548,10 @@ internal fun PlayButton(
                 }
                 false
             }
-            .focusProperties { up = FocusRequester.Cancel }
+            .focusProperties {
+                up = FocusRequester.Cancel
+                if (downFocusRequester != null) down = downFocusRequester
+            }
             .then(
                 if (text == null) {
                     Modifier.semantics { this.contentDescription = playFallbackLabel }
@@ -458,10 +560,10 @@ internal fun PlayButton(
                 }
             ),
         colors = ButtonDefaults.colors(
-            containerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.94f),
-            focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-            contentColor = androidx.compose.ui.graphics.Color.Black,
-            focusedContentColor = androidx.compose.ui.graphics.Color.Black
+            containerColor = Color.White.copy(alpha = 0.92f),
+            focusedContainerColor = Color.White,
+            contentColor = Color.Black,
+            focusedContentColor = Color.Black
         ),
         shape = ButtonDefaults.shape(
             shape = RoundedCornerShape(50)
@@ -472,7 +574,7 @@ internal fun PlayButton(
                 shape = RoundedCornerShape(50)
             )
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -487,7 +589,7 @@ internal fun PlayButton(
             Icon(
                 painter = playPainter,
                 contentDescription = null,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(13.dp)
             )
             AnimatedVisibility(
                 visible = text != null,
@@ -496,8 +598,32 @@ internal fun PlayButton(
             ) {
                 Text(
                     text = text ?: "",
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
                 )
+            }
+            if (resumeProgress != null) {
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(3.dp)
+                        .background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(2.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(resumeProgress)
+                            .height(3.dp)
+                            .background(Color(0xFFE50914), RoundedCornerShape(2.dp))
+                    )
+                }
+                if (!resumeRemainingText.isNullOrBlank()) {
+                    Text(
+                        text = resumeRemainingText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.Black.copy(alpha = 0.72f)
+                    )
+                }
             }
         }
     }
@@ -509,6 +635,7 @@ private fun ActionIconButtonPainter(
     painter: Painter,
     contentDescription: String,
     onClick: () -> Unit,
+    downFocusRequester: FocusRequester? = null,
     onFocused: () -> Unit = {},
     enabled: Boolean = true
 ) {
@@ -516,20 +643,23 @@ private fun ActionIconButtonPainter(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .size(36.dp)
+            .size(32.dp)
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             }
-            .focusProperties { up = FocusRequester.Cancel },
+            .focusProperties {
+                up = FocusRequester.Cancel
+                if (downFocusRequester != null) down = downFocusRequester
+            },
         colors = IconButtonDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.16f),
+            containerColor = Color.White.copy(alpha = 0.14f),
             focusedContainerColor = Color.White,
             contentColor = Color.White,
             focusedContentColor = Color.Black
         ),
         border = IconButtonDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                 shape = CircleShape
             ),
             focusedBorder = Border(
@@ -544,7 +674,7 @@ private fun ActionIconButtonPainter(
         Icon(
             painter = painter,
             contentDescription = contentDescription,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(15.dp)
         )
     }
 }
@@ -559,11 +689,10 @@ private fun ActionIconButton(
     onLongPress: (() -> Unit)? = null,
     enabled: Boolean = true,
     selected: Boolean = false,
-    // When true this icon button is a state toggle (watched/unwatched) and announces itself as
-    // such; the library add/remove button is a plain action and leaves this off.
     toggleable: Boolean = false,
     selectedContainerColor: Color = Color(0xFF7CFF9B),
     selectedContentColor: Color = Color.Black,
+    downFocusRequester: FocusRequester? = null,
     onFocused: () -> Unit = {},
     focusRequester: FocusRequester? = null
 ) {
@@ -581,7 +710,7 @@ private fun ActionIconButton(
         enabled = enabled,
         modifier = Modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .size(36.dp)
+            .size(32.dp)
             .onFocusChanged { state ->
                 if (state.isFocused) onFocused()
             }
@@ -617,7 +746,10 @@ private fun ActionIconButton(
                 }
                 false
             }
-            .focusProperties { up = FocusRequester.Cancel }
+            .focusProperties {
+                up = FocusRequester.Cancel
+                if (downFocusRequester != null) down = downFocusRequester
+            }
             .semantics {
                 if (toggleable) {
                     role = Role.Checkbox
@@ -625,14 +757,14 @@ private fun ActionIconButton(
                 }
             },
         colors = IconButtonDefaults.colors(
-            containerColor = if (selected) selectedContainerColor else Color.White.copy(alpha = 0.16f),
+            containerColor = if (selected) selectedContainerColor else Color.White.copy(alpha = 0.14f),
             focusedContainerColor = Color.White,
             contentColor = if (selected) selectedContentColor else Color.White,
             focusedContentColor = Color.Black
         ),
         border = IconButtonDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                 shape = CircleShape
             ),
             focusedBorder = Border(
@@ -648,12 +780,12 @@ private fun ActionIconButton(
             painter != null -> Icon(
                 painter = painter,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(15.dp)
             )
             icon != null -> Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(15.dp)
             )
         }
     }

@@ -627,16 +627,17 @@ private fun StreamGradientLayer(
     bgColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val netflixBg = Color(0xFF141414)
     Box(
         modifier = modifier
             .drawWithCache {
                 val combinedGradient = Brush.horizontalGradient(
                     colorStops = arrayOf(
-                        0.0f to bgColor.copy(alpha = 0.72f),
-                        0.22f to bgColor.copy(alpha = 0.38f),
-                        0.45f to bgColor.copy(alpha = 0.08f),
-                        0.68f to bgColor.copy(alpha = 0.25f),
-                        1.0f to bgColor.copy(alpha = 0.82f)
+                        0.0f to netflixBg.copy(alpha = 0.85f),
+                        0.28f to netflixBg.copy(alpha = 0.55f),
+                        0.48f to netflixBg.copy(alpha = 0.35f),
+                        0.72f to netflixBg.copy(alpha = 0.78f),
+                        1.0f to netflixBg.copy(alpha = 0.96f)
                     ),
                     startX = 0f,
                     endX = size.width
@@ -891,47 +892,44 @@ private fun RightStreamSection(
                 ),
             exit = fadeOut(animationSpec = tween(120))
         ) {
-            // Content area – resume pill, addon chips and streams all inside one card
+            // Content area – Netflix TV dark sources panel
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(NuvioTheme.radii.xl))
-                    .then(
-                        if (hazeState != null) {
-                            Modifier.hazeEffect(state = hazeState) {
-                                blurRadius = NuvioTheme.effects.blurPanel
-                                noiseFactor = 0.04f
-                                inputScale = HazeInputScale.Fixed(0.66f)
-                            }
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .background(
-                        if (hazeState != null) {
-                            Color(0xFF1C1C1E).copy(alpha = 0.65f)
-                        } else {
-                            NuvioTheme.colors.BackgroundCard.copy(alpha = 0.5f)
-                        }
-                    )
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF141414).copy(alpha = 0.88f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
                     .padding(NuvioTheme.spacing.lg)
             ) {
-                resumeText?.let { text ->
-                    Box(
-                        modifier = Modifier
-                            .padding(bottom = NuvioTheme.spacing.sm)
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(NuvioTheme.colors.BackgroundCard)
-                            .border(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border, RoundedCornerShape(20.dp))
-                            .padding(horizontal = NuvioTheme.spacing.lg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = NuvioTheme.colors.TextPrimary
-                        )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = NuvioTheme.spacing.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "SELECT SOURCE",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = Color.White.copy(alpha = 0.90f)
+                    )
+                    resumeText?.let { text ->
+                        Box(
+                            modifier = Modifier
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFFE50914).copy(alpha = 0.92f))
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                        }
                     }
                 }
 
@@ -1413,7 +1411,7 @@ private fun StreamCard(
     val streamName = remember(stream, unknownStreamLabel) { stream.getDisplayNameOrNull() ?: unknownStreamLabel }
     val streamDescription = remember(stream) { stream.getDisplayDescription() }
     val hasBadges = stream.badges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null) || reserveBadgeSpace
-    val cardShape = RoundedCornerShape(NuvioTheme.radii.md)
+    val cardShape = RoundedCornerShape(6.dp)
     val hasGradientFocusRing = NuvioTheme.palette.focusRingGradient.size > 1
 
     var isFocused by remember { mutableStateOf(false) }
@@ -1454,22 +1452,24 @@ private fun StreamCard(
                 } else false
             } else Modifier),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
+            containerColor = Color(0xFF1F1F1F),
+            focusedContainerColor = Color(0xFF2B2B2B)
         ),
         shape = CardDefaults.shape(shape = cardShape),
-        border = if (hasGradientFocusRing) {
-            CardDefaults.border(
-                border = outlineBorder(outlined, cardShape),
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = cardShape
-                )
+        border = CardDefaults.border(
+            border = Border(
+                border = BorderStroke(
+                    width = if (outlined) 1.5.dp else 0.75.dp,
+                    color = if (outlined) Color(0xFFE50914).copy(alpha = 0.7f) else Color.White.copy(alpha = 0.10f)
+                ),
+                shape = cardShape
+            ),
+            focusedBorder = Border(
+                border = BorderStroke(2.dp, Color.White),
+                shape = cardShape
             )
-        } else {
-            CardDefaults.border(border = outlineBorder(outlined, cardShape))
-        },
-        scale = CardDefaults.scale(focusedScale = 1f)
+        ),
+        scale = CardDefaults.scale(focusedScale = 1.01f)
     ) {
         Row(
             modifier = Modifier
@@ -1784,7 +1784,7 @@ private fun BestStreamBannerCard(
     onPlayBestClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val accentGreen = Color(0xFF34C759) // Apple TV green accent
+    val netflixRed = Color(0xFFE50914)
     val streamTitle = remember(recommendation.stream) {
         recommendation.stream.name?.takeIf { it.isNotBlank() }
             ?: recommendation.stream.title?.takeIf { it.isNotBlank() }
@@ -1797,18 +1797,18 @@ private fun BestStreamBannerCard(
             .fillMaxWidth()
             .onFocusChanged { isFocused = it.isFocused },
         colors = CardDefaults.colors(
-            containerColor = accentGreen.copy(alpha = 0.14f),
+            containerColor = netflixRed.copy(alpha = 0.16f),
             focusedContainerColor = Color.White
         ),
-        shape = CardDefaults.shape(shape = RoundedCornerShape(NuvioTheme.radii.md)),
+        shape = CardDefaults.shape(shape = RoundedCornerShape(6.dp)),
         border = CardDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, accentGreen.copy(alpha = 0.55f)),
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
+                border = BorderStroke(1.dp, netflixRed.copy(alpha = 0.65f)),
+                shape = RoundedCornerShape(6.dp)
             ),
             focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                shape = RoundedCornerShape(NuvioTheme.radii.md)
+                border = BorderStroke(2.dp, Color.White),
+                shape = RoundedCornerShape(6.dp)
             )
         ),
         scale = CardDefaults.scale(focusedScale = 1.01f)
@@ -1831,19 +1831,19 @@ private fun BestStreamBannerCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
-                            .background(if (isFocused) Color.Black else accentGreen)
+                            .background(netflixRed)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "BEST STREAM",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (isFocused) Color.White else Color.Black
+                            text = "TOP PICK",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White
                         )
                     }
                     Text(
                         text = recommendation.summaryLabel(),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (isFocused) Color.Black.copy(alpha = 0.8f) else accentGreen,
+                        color = if (isFocused) Color.Black.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1860,7 +1860,7 @@ private fun BestStreamBannerCard(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (isFocused) Color.Black else Color.White)
+                    .background(if (isFocused) netflixRed else Color.White)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
