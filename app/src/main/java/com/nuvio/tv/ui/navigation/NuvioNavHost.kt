@@ -1244,9 +1244,11 @@ private fun PlaybackNavHost(
             )
         }
 
-        rootComposable(Screen.Discover.route, withInset = discoverIsRoot) {
-            DiscoverScreen(
-                showBuiltInHeader = !hideBuiltInHeaders,
+        rootComposable(Screen.Discover.route, withInset = discoverIsRoot) { backStackEntry ->
+            val searchViewModel: com.nuvio.tv.ui.screens.search.SearchViewModel =
+                androidx.hilt.navigation.compose.hiltViewModel(backStackEntry)
+            SearchScreen(
+                viewModel = searchViewModel,
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     val heroBackdrop = HeroBackdropState.consumeAndClear()
                     navController.navigate(
@@ -1257,7 +1259,13 @@ private fun PlaybackNavHost(
                             heroBackdropUrl = heroBackdrop
                         )
                     )
-                }
+                },
+                onNavigateToSeeAll = { catalogId, addonId, type ->
+                    navController.navigate(
+                        Screen.CatalogSeeAll.createRoute(catalogId, addonId, type, fromSearch = true)
+                    )
+                },
+                onOpenDiscover = {}
             )
         }
 

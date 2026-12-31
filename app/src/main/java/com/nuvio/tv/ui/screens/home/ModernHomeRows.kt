@@ -1085,7 +1085,7 @@ internal fun ModernRowSection(
         if (activeHeroPreview != null) {
             Crossfade(
                 targetState = activeHeroPreview,
-                animationSpec = tween(durationMillis = 220),
+                animationSpec = tween(durationMillis = 120),
                 label = "netflixRowMetaFade",
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1353,7 +1353,7 @@ private fun ModernCarouselCard(
             shape = cardShape
         )
     }
-    val effectiveFocusedBorder = if (isFastScrolling) transparentFocusBorder else focusedBorder
+    val effectiveFocusedBorder = focusedBorder
     val cardFocusGlow = when (payload) {
         is ModernPayload.CollectionFolder -> rememberArtworkBackedFocusGlow(
             imageUrl = imageUrl,
@@ -1469,7 +1469,7 @@ private fun ModernCarouselCard(
                     } else if (hasImage) {
                         Crossfade(
                             targetState = imageModel,
-                            animationSpec = tween(durationMillis = 220),
+                            animationSpec = tween(durationMillis = 120),
                             label = "cardImageFade"
                         ) { model ->
                             AsyncImage(
