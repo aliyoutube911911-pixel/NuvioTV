@@ -1053,7 +1053,7 @@ fun ModernHomeContent(
             }
 
             val topNavClearance = 72.dp
-            val heroCarouselHeight = remember(screenHeight) { screenHeight * 0.86f }
+            val heroCarouselHeight = remember(screenHeight) { screenHeight * 0.88f }
             val rowsViewportHeight = remember(screenHeight, isHeroCarouselActive) {
                 if (isHeroCarouselActive) {
                     (screenHeight - heroCarouselHeight).coerceAtLeast(120.dp)

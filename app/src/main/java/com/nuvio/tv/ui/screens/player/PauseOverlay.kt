@@ -78,14 +78,14 @@ fun PauseOverlay(
     PlayerOverlayScaffold(
         visible = visible,
         onDismiss = onClose,
-        modifier = modifier,
+        modifier = modifier.background(Color.Black.copy(alpha = 0.50f)),
         captureKeys = false,
         dismissOnBackgroundClick = true,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = NuvioTheme.spacing.huge,
             end = NuvioTheme.spacing.huge,
             top = 40.dp,
-            bottom = 120.dp
+            bottom = 48.dp
         ),
         topEndContent = {
             if (showClock) {
@@ -95,7 +95,8 @@ fun PauseOverlay(
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Bottom
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.Start
         ) {
             if (selectedCastMember != null) {
                 CastDetailView(
@@ -103,18 +104,56 @@ fun PauseOverlay(
                     onBack = { selectedCastMember = null }
                 )
             } else {
-                PauseMetadataView(
-                    title = title,
-                    logo = logo,
-                    episodeTitle = episodeTitle,
-                    season = season,
-                    episode = episode,
-                    year = year,
-                    type = type,
-                    description = description,
-                    cast = cast,
-                    onCastSelected = { selectedCastMember = it }
+                Text(
+                    text = "You're Watching",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 18.sp
+                    ),
+                    color = Color.White.copy(alpha = 0.80f),
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
+                if (!logo.isNullOrBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(logo)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = title,
+                        contentScale = ContentScale.Fit,
+                        alignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .height(120.dp)
+                            .widthIn(max = 420.dp)
+                    )
+                } else {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (!episodeTitle.isNullOrBlank() || (season != null && episode != null)) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val epLabel = buildString {
+                        if (season != null && episode != null) append("S$season:E$episode")
+                        if (!episodeTitle.isNullOrBlank()) {
+                            if (isNotEmpty()) append("  •  ")
+                            append(episodeTitle)
+                        }
+                    }
+                    Text(
+                        text = epLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
