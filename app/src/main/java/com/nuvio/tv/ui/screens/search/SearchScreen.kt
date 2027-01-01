@@ -109,6 +109,10 @@ private val DefaultNetflixGenres = listOf(
     "Anime"
 )
 
+private val NetflixRed = Color(0xFFE50914)
+private val NetflixSurface = Color(0xFF141414)
+private val NetflixKeyBg = Color(0xFF1F1F1F)
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun SearchScreen(
@@ -286,24 +290,32 @@ fun SearchScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF1A1A1A))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 10.dp),
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(NetflixSurface)
+                    .border(
+                        width = if (uiState.query.isNotEmpty() || isVoiceListening) 1.5.dp else 1.dp,
+                        color = when {
+                            isVoiceListening -> NetflixRed
+                            uiState.query.isNotEmpty() -> NetflixRed.copy(alpha = 0.85f)
+                            else -> Color.White.copy(alpha = 0.18f)
+                        },
+                        shape = RoundedCornerShape(4.dp)
+                    )
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.65f),
-                    modifier = Modifier.size(16.dp)
+                    tint = if (uiState.query.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.65f),
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = uiState.query.ifEmpty { stringResource(R.string.search_placeholder) },
                     color = if (uiState.query.isEmpty()) Color.White.copy(alpha = 0.45f) else Color.White,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -319,7 +331,7 @@ fun SearchScreen(
                     NetflixKeyboardIconButton(
                         icon = Icons.Default.Mic,
                         contentDescription = stringResource(R.string.cd_voice_search),
-                        tint = if (isVoiceListening) Color(0xFFE50914) else Color.White.copy(alpha = 0.8f),
+                        tint = if (isVoiceListening) NetflixRed else Color.White.copy(alpha = 0.85f),
                         onClick = {
                             if (recordAudioPermissionGranted) {
                                 isVoiceListening = true
@@ -435,15 +447,27 @@ fun SearchScreen(
                 else -> "Your Search Recommendations"
             }
 
-            Text(
-                text = headerTitle,
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(NetflixRed)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = headerTitle,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             val isLoading = if (isQuerySearchActive) {
                 uiState.isSearching && displayedItems.isEmpty()
@@ -514,11 +538,27 @@ private fun NetflixKeyboardWideKey(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.04f else 1.0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "wideKeyScale"
+    )
     Box(
         modifier = modifier
-            .height(34.dp)
+            .height(36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(4.dp))
-            .background(if (isFocused) Color.White else Color(0xFF232323))
+            .background(if (isFocused) Color.White else NetflixKeyBg)
+            .then(
+                if (isFocused) {
+                    Modifier.border(1.5.dp, Color.White, RoundedCornerShape(4.dp))
+                } else {
+                    Modifier
+                }
+            )
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -539,11 +579,27 @@ private fun NetflixKeyboardCharKey(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.06f else 1.0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "charKeyScale"
+    )
     Box(
         modifier = modifier
-            .height(34.dp)
+            .height(36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(4.dp))
-            .background(if (isFocused) Color.White else Color(0xFF232323))
+            .background(if (isFocused) Color.White else NetflixKeyBg)
+            .then(
+                if (isFocused) {
+                    Modifier.border(1.5.dp, Color.White, RoundedCornerShape(4.dp))
+                } else {
+                    Modifier
+                }
+            )
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -566,9 +622,18 @@ private fun NetflixKeyboardIconButton(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.08f else 1.0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "iconBtnScale"
+    )
     Box(
         modifier = Modifier
             .size(28.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(4.dp))
             .background(if (isFocused) Color.White else Color.Transparent)
             .onFocusChanged { isFocused = it.isFocused }
@@ -591,21 +656,41 @@ private fun NetflixGenreRow(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    Box(
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.02f else 1.0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "genreRowScale"
+    )
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(4.dp))
             .background(
                 when {
                     isFocused -> Color.White
-                    isSelected -> Color.White.copy(alpha = 0.14f)
+                    isSelected -> Color.White.copy(alpha = 0.12f)
                     else -> Color.Transparent
                 }
             )
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (isSelected && !isFocused) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(NetflixRed)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Text(
             text = label,
             color = when {
@@ -630,8 +715,8 @@ private fun NetflixSearchPosterCard(
     val context = LocalContext.current
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.04f else 1.0f,
-        animationSpec = tween(durationMillis = 140),
+        targetValue = if (isFocused) 1.06f else 1.0f,
+        animationSpec = tween(durationMillis = 150),
         label = "searchCardScale"
     )
     val imageUrl = item.poster ?: item.background
@@ -644,11 +729,11 @@ private fun NetflixSearchPosterCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF1A1A1A))
+            .clip(RoundedCornerShape(6.dp))
+            .background(NetflixSurface)
             .then(
                 if (isFocused) {
-                    Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
+                    Modifier.border(2.5.dp, Color.White, RoundedCornerShape(6.dp))
                 } else {
                     Modifier
                 }
@@ -686,7 +771,7 @@ private fun NetflixSearchPosterCard(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.90f))
                         )
                     )
                     .padding(horizontal = 8.dp, vertical = 8.dp)

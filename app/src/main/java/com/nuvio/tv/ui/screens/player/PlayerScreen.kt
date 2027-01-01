@@ -3535,37 +3535,65 @@ private fun ProgressBar(
             },
         contentAlignment = Alignment.Center
     ) {
+        val thumbScale by animateFloatAsState(
+            targetValue = if (isFocused) 1f else 0f,
+            animationSpec = tween(durationMillis = 180),
+            label = "seekbarThumbScale"
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (isFocused) NuvioTheme.spacing.md else NuvioTheme.spacing.sm)
-                .clip(RoundedCornerShape(3.dp))
-                .background(
-                    if (isFocused) Color.White.copy(alpha = 0.45f)
-                    else Color.White.copy(alpha = 0.3f)
-                )
-                .playerProgressFill(
-                    progress = { animatedProgress },
-                    bufferedProgress = { animatedBufferedProgress },
-                    bufferedColor = NuvioTheme.colors.Secondary,
-                    playedBrush = accentBrush
-                )
-                // Chapter marks, drawn over the fill.
                 .drawBehind {
-                    if (chapters.isNotEmpty() && duration > 0) {
-                        val markWidth = 2.dp.toPx()
-                        chapters.forEach { chapter ->
-                            val fraction = chapter.startMs.toFloat() / duration.toFloat()
-                            if (fraction <= 0f || fraction >= 1f) return@forEach
-                            drawRect(
-                                color = Color.Black.copy(alpha = 0.6f),
-                                topLeft = Offset(size.width * fraction - markWidth / 2f, 0f),
-                                size = Size(markWidth, size.height)
-                            )
-                        }
+                    // Draw Netflix-style #E50914 circular scrubber thumb outside the clipped track.
+                    if (thumbScale > 0.01f) {
+                        val clamped = animatedProgress.coerceIn(0f, 1f)
+                        val thumbRadius = 9.dp.toPx() * thumbScale
+                        val center = Offset(x = size.width * clamped, y = size.height / 2f)
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.25f * thumbScale),
+                            radius = thumbRadius + 3.dp.toPx() * thumbScale,
+                            center = center
+                        )
+                        drawCircle(
+                            color = Color(0xFFE50914),
+                            radius = thumbRadius,
+                            center = center
+                        )
                     }
                 }
-        )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(
+                        if (isFocused) Color.White.copy(alpha = 0.45f)
+                        else Color.White.copy(alpha = 0.3f)
+                    )
+                    .playerProgressFill(
+                        progress = { animatedProgress },
+                        bufferedProgress = { animatedBufferedProgress },
+                        bufferedColor = NuvioTheme.colors.Secondary,
+                        playedBrush = accentBrush
+                    )
+                    // Chapter marks, drawn over the fill.
+                    .drawBehind {
+                        if (chapters.isNotEmpty() && duration > 0) {
+                            val markWidth = 2.dp.toPx()
+                            chapters.forEach { chapter ->
+                                val fraction = chapter.startMs.toFloat() / duration.toFloat()
+                                if (fraction <= 0f || fraction >= 1f) return@forEach
+                                drawRect(
+                                    color = Color.Black.copy(alpha = 0.6f),
+                                    topLeft = Offset(size.width * fraction - markWidth / 2f, 0f),
+                                    size = Size(markWidth, size.height)
+                                )
+                            }
+                        }
+                    }
+            )
+        }
     }
 }
 

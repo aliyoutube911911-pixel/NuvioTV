@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +37,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.tv.ui.theme.NuvioMotion
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -170,6 +174,11 @@ private fun TopNavProfileAvatar(
     modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.06f else 1f,
+        animationSpec = NuvioMotion.focusSpring(),
+        label = "profileAvatarScale"
+    )
     val avatarBg = remember(colorHex) {
         runCatching { Color(android.graphics.Color.parseColor(colorHex)) }
             .getOrDefault(Color(0xFF1E88E5))
@@ -181,6 +190,10 @@ private fun TopNavProfileAvatar(
 
     Row(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(8.dp))
             .then(
                 if (enabled) {
@@ -246,16 +259,33 @@ private fun TopNavSearchButton(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val bgColor = when {
-        isFocused -> PillFocusedBg
-        isSelected -> PillSelectedBg
-        else -> Color.Transparent
-    }
-    val iconTint = if (isFocused || isSelected) PillSelectedText else PillUnselectedText
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.06f else 1f,
+        animationSpec = NuvioMotion.focusSpring(),
+        label = "searchTabScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            isFocused -> PillFocusedBg
+            isSelected -> PillSelectedBg
+            else -> Color.Transparent
+        },
+        animationSpec = NuvioMotion.quickTween(),
+        label = "searchTabBg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isFocused || isSelected) PillSelectedText else PillUnselectedText,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "searchTabIcon"
+    )
 
     Box(
         modifier = Modifier
             .size(36.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .background(bgColor)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -285,16 +315,33 @@ private fun TopNavPillTab(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val bgColor = when {
-        isFocused -> PillFocusedBg
-        isSelected -> PillSelectedBg
-        else -> Color.Transparent
-    }
-    val textColor = if (isFocused || isSelected) PillSelectedText else PillUnselectedText
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.06f else 1f,
+        animationSpec = NuvioMotion.focusSpring(),
+        label = "pillTabScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            isFocused -> PillFocusedBg
+            isSelected -> PillSelectedBg
+            else -> Color.Transparent
+        },
+        animationSpec = NuvioMotion.quickTween(),
+        label = "pillTabBg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (isFocused || isSelected) PillSelectedText else PillUnselectedText,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "pillTabText"
+    )
 
     Box(
         modifier = Modifier
             .height(34.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(50))
             .background(bgColor)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)

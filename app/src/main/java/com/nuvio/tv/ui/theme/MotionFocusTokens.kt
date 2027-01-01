@@ -84,9 +84,9 @@ object NuvioMotion {
             decelerate = LinearOutSlowInEasing,
             accelerate = CubicBezierEasing(0.4f, 0f, 1f, 1f)
         ),
-        focusScale = 1.02f,
-        selectedScale = 1.01f,
-        pressedScale = 0.98f,
+        focusScale = 1.06f,
+        selectedScale = 1.02f,
+        pressedScale = 0.96f,
         reducedMotionScale = 1f
     )
 
@@ -100,15 +100,15 @@ object NuvioMotion {
 
     fun <T> focusSpring(): SpringSpec<T> = spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow
+        stiffness = Spring.StiffnessMedium
     )
 }
 
 object NuvioFocus {
     val tokens = NuvioFocusTokens(
-        scale = 1.02f,
-        subtleScale = 1.01f,
-        pressedScale = 0.98f,
+        scale = 1.06f,
+        subtleScale = 1.02f,
+        pressedScale = 0.96f,
         disabledScale = 1f,
         scrollViewportTarget = 0.42f,
         longPressInitialDelayMillis = 360L,

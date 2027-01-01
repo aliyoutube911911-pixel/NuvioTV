@@ -95,9 +95,9 @@ object NuvioSizes {
             xl = 36.dp
         ),
         buttons = NuvioButtonSizes(
-            compactHeight = 40.dp,
-            defaultHeight = 52.dp,
-            largeHeight = 64.dp,
+            compactHeight = 38.dp,
+            defaultHeight = 48.dp,
+            largeHeight = 60.dp,
             minWidth = 96.dp
         ),
         sidebar = NuvioSidebarSizes(
