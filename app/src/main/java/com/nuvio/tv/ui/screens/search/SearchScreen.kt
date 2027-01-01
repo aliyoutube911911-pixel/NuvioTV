@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -86,6 +87,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.WatchedMarker
+import com.nuvio.tv.ui.theme.NuvioMotion
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -477,11 +479,22 @@ fun SearchScreen(
 
             when {
                 isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        userScrollEnabled = false,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        LoadingIndicator()
+                        items(8) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(2f / 3f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFF232323))
+                            )
+                        }
                     }
                 }
                 displayedItems.isEmpty() -> {
@@ -539,9 +552,19 @@ private fun NetflixKeyboardWideKey(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.04f else 1.0f,
-        animationSpec = tween(durationMillis = 120),
+        targetValue = if (isFocused) 1.05f else 1.0f,
+        animationSpec = NuvioMotion.focusSpring(),
         label = "wideKeyScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (isFocused) Color.White else NetflixKeyBg,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "wideKeyBg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isFocused) Color.Black else Color.White,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "wideKeyTint"
     )
     Box(
         modifier = modifier
@@ -550,11 +573,11 @@ private fun NetflixKeyboardWideKey(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isFocused) Color.White else NetflixKeyBg)
+            .clip(RoundedCornerShape(6.dp))
+            .background(bgColor)
             .then(
                 if (isFocused) {
-                    Modifier.border(1.5.dp, Color.White, RoundedCornerShape(4.dp))
+                    Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp))
                 } else {
                     Modifier
                 }
@@ -566,7 +589,7 @@ private fun NetflixKeyboardWideKey(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (isFocused) Color.Black else Color.White,
+            tint = iconTint,
             modifier = Modifier.size(18.dp)
         )
     }
@@ -580,9 +603,19 @@ private fun NetflixKeyboardCharKey(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.06f else 1.0f,
-        animationSpec = tween(durationMillis = 120),
+        targetValue = if (isFocused) 1.08f else 1.0f,
+        animationSpec = NuvioMotion.focusSpring(),
         label = "charKeyScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (isFocused) Color.White else NetflixKeyBg,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "charKeyBg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (isFocused) Color.Black else Color.White,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "charKeyTint"
     )
     Box(
         modifier = modifier
@@ -591,11 +624,11 @@ private fun NetflixKeyboardCharKey(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isFocused) Color.White else NetflixKeyBg)
+            .clip(RoundedCornerShape(6.dp))
+            .background(bgColor)
             .then(
                 if (isFocused) {
-                    Modifier.border(1.5.dp, Color.White, RoundedCornerShape(4.dp))
+                    Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp))
                 } else {
                     Modifier
                 }
@@ -606,7 +639,7 @@ private fun NetflixKeyboardCharKey(
     ) {
         Text(
             text = label,
-            color = if (isFocused) Color.Black else Color.White,
+            color = textColor,
             fontSize = 14.sp,
             fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center
@@ -624,8 +657,18 @@ private fun NetflixKeyboardIconButton(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.08f else 1.0f,
-        animationSpec = tween(durationMillis = 120),
+        animationSpec = NuvioMotion.focusSpring(),
         label = "iconBtnScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (isFocused) Color.White else Color.Transparent,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "iconBtnBg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isFocused) Color.Black else tint,
+        animationSpec = NuvioMotion.quickTween(),
+        label = "iconBtnTint"
     )
     Box(
         modifier = Modifier
@@ -634,8 +677,8 @@ private fun NetflixKeyboardIconButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isFocused) Color.White else Color.Transparent)
+            .clip(RoundedCornerShape(6.dp))
+            .background(bgColor)
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -643,7 +686,7 @@ private fun NetflixKeyboardIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (isFocused) Color.Black else tint,
+            tint = iconTint,
             modifier = Modifier.size(16.dp)
         )
     }
@@ -657,9 +700,27 @@ private fun NetflixGenreRow(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.02f else 1.0f,
-        animationSpec = tween(durationMillis = 120),
+        targetValue = if (isFocused) 1.04f else 1.0f,
+        animationSpec = NuvioMotion.focusSpring(),
         label = "genreRowScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            isFocused -> Color.White
+            isSelected -> Color.White.copy(alpha = 0.28f)
+            else -> Color.Transparent
+        },
+        animationSpec = NuvioMotion.quickTween(),
+        label = "genreRowBg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = when {
+            isFocused -> Color.Black
+            isSelected -> Color.White
+            else -> Color.White.copy(alpha = 0.78f)
+        },
+        animationSpec = NuvioMotion.quickTween(),
+        label = "genreRowText"
     )
     Row(
         modifier = Modifier
@@ -668,38 +729,18 @@ private fun NetflixGenreRow(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(4.dp))
-            .background(
-                when {
-                    isFocused -> Color.White
-                    isSelected -> Color.White.copy(alpha = 0.12f)
-                    else -> Color.Transparent
-                }
-            )
+            .clip(RoundedCornerShape(50))
+            .background(bgColor)
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isSelected && !isFocused) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(14.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(NetflixRed)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
         Text(
             text = label,
-            color = when {
-                isFocused -> Color.Black
-                isSelected -> Color.White
-                else -> Color.White.copy(alpha = 0.72f)
-            },
+            color = textColor,
             fontSize = 13.sp,
-            fontWeight = if (isFocused || isSelected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (isFocused || isSelected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -716,7 +757,7 @@ private fun NetflixSearchPosterCard(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.06f else 1.0f,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = NuvioMotion.focusSpring(),
         label = "searchCardScale"
     )
     val imageUrl = item.poster ?: item.background

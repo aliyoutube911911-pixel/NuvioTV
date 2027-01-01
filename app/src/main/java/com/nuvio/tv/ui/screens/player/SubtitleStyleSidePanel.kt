@@ -97,12 +97,212 @@ internal fun SubtitleStyleSidePanel(
     Column(
         modifier = modifier
             .width(760.dp)
-            .height(330.dp)
+            .height(412.dp)
             .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
             .background(Color(0xFF101010))
             .then(if (isStyleDisabledByLibass) Modifier.focusProperties { canFocus = false } else Modifier)
-            .padding(start = NuvioTheme.spacing.lg, end = NuvioTheme.spacing.lg, top = 22.dp, bottom = 10.dp)
+            .padding(start = NuvioTheme.spacing.lg, end = NuvioTheme.spacing.lg, top = 16.dp, bottom = 10.dp)
     ) {
+        // Netflix-style live preview & quick Size/Style pills (matching reference TV UI)
+        val previewBgColor = Color(subtitleStyle.backgroundColor)
+        val previewTextColor = Color(subtitleStyle.textColor)
+        val previewFontSp = when {
+            subtitleStyle.size <= 88 -> 16f
+            subtitleStyle.size >= 115 -> 24f
+            else -> 20f
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(previewBgColor)
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "Your subtitles will look like this",
+                    color = previewTextColor,
+                    fontSize = androidx.compose.ui.unit.TextUnit(previewFontSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = if (subtitleStyle.bold) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        shadow = if (subtitleStyle.outlineEnabled) {
+                            androidx.compose.ui.graphics.Shadow(
+                                color = Color(subtitleStyle.outlineColor).copy(alpha = 0.9f),
+                                offset = androidx.compose.ui.geometry.Offset(1f, 2f),
+                                blurRadius = 4f
+                            )
+                        } else null
+                    )
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .width(StyleGridWidth)
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 10.dp)
+                .then(contentModifier),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Size quick pills: Small (85%), Medium (100%), Large (125%)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val sizeLabel = when {
+                    subtitleStyle.size <= 88 -> "Small"
+                    subtitleStyle.size >= 115 -> "Large"
+                    else -> "Medium"
+                }
+                Text(
+                    text = "Size: $sizeLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.78f)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(85 to 12f, 100 to 15f, 125 to 18f).forEach { (pct, fontSp) ->
+                        val isSelected = when (pct) {
+                            85 -> subtitleStyle.size <= 88
+                            125 -> subtitleStyle.size >= 115
+                            else -> subtitleStyle.size in 89..114
+                        }
+                        Card(
+                            onClick = { dispatchStyleEvent(PlayerEvent.OnSetSubtitleSize(pct)) },
+                            colors = CardDefaults.colors(
+                                containerColor = if (isSelected) Color.White else Color.White.copy(alpha = 0.14f),
+                                focusedContainerColor = Color.White,
+                                contentColor = if (isSelected) Color.Black else Color.White,
+                                focusedContentColor = Color.Black
+                            ),
+                            shape = CardDefaults.shape(RoundedCornerShape(50))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(56.dp)
+                                    .height(30.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Aa",
+                                    fontSize = androidx.compose.ui.unit.TextUnit(fontSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Style quick pills: Drop Shadow, Black Box, Yellow/Black, White Box
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val isDropShadow = Color(subtitleStyle.backgroundColor).alpha == 0f
+                val isYellowOnBlack = Color(subtitleStyle.textColor).copy(alpha = 1f) == Color.Yellow
+                val isWhiteBox = Color(subtitleStyle.backgroundColor).copy(alpha = 1f) == Color.White
+                val styleName = when {
+                    isWhiteBox -> "White Box"
+                    isYellowOnBlack -> "Yellow"
+                    !isDropShadow -> "Black Box"
+                    else -> "Drop Shadow"
+                }
+                Text(
+                    text = "Style: $styleName",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.78f)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data class QuickSubStyle(
+                        val selected: Boolean,
+                        val pillBg: Color,
+                        val pillFg: Color,
+                        val textColor: Int,
+                        val bgColor: Int,
+                        val outline: Boolean
+                    )
+                    val quickStyles = listOf(
+                        QuickSubStyle(
+                            selected = isDropShadow,
+                            pillBg = Color.White.copy(alpha = 0.22f),
+                            pillFg = Color.White,
+                            textColor = Color.White.toArgb(),
+                            bgColor = Color.Transparent.toArgb(),
+                            outline = true
+                        ),
+                        QuickSubStyle(
+                            selected = !isDropShadow && !isYellowOnBlack && !isWhiteBox,
+                            pillBg = Color.Black,
+                            pillFg = Color.White,
+                            textColor = Color.White.toArgb(),
+                            bgColor = Color.Black.copy(alpha = 0.85f).toArgb(),
+                            outline = false
+                        ),
+                        QuickSubStyle(
+                            selected = isYellowOnBlack,
+                            pillBg = Color.Black,
+                            pillFg = Color.Yellow,
+                            textColor = Color.Yellow.toArgb(),
+                            bgColor = Color.Black.copy(alpha = 0.85f).toArgb(),
+                            outline = false
+                        ),
+                        QuickSubStyle(
+                            selected = isWhiteBox,
+                            pillBg = Color.White,
+                            pillFg = Color.Black,
+                            textColor = Color.Black.toArgb(),
+                            bgColor = Color.White.copy(alpha = 0.92f).toArgb(),
+                            outline = false
+                        )
+                    )
+                    quickStyles.forEach { preset ->
+                        Card(
+                            onClick = {
+                                dispatchStyleEvent(PlayerEvent.OnSetSubtitleTextColor(preset.textColor))
+                                dispatchStyleEvent(PlayerEvent.OnSetSubtitleBackgroundColor(preset.bgColor))
+                                dispatchStyleEvent(PlayerEvent.OnSetSubtitleOutlineEnabled(preset.outline))
+                            },
+                            colors = CardDefaults.colors(
+                                containerColor = preset.pillBg,
+                                focusedContainerColor = preset.pillBg,
+                                contentColor = preset.pillFg,
+                                focusedContentColor = preset.pillFg
+                            ),
+                            border = CardDefaults.border(
+                                focusedBorder = androidx.tv.material3.Border(
+                                    androidx.compose.foundation.BorderStroke(2.dp, Color.White),
+                                    shape = RoundedCornerShape(50)
+                                )
+                            ),
+                            shape = CardDefaults.shape(RoundedCornerShape(50))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .width(56.dp)
+                                    .height(30.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (preset.selected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                }
+                                Text(
+                                    text = "Aa",
+                                    fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Box(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.TopCenter

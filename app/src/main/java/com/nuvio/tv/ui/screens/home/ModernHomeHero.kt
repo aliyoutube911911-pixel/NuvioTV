@@ -276,6 +276,17 @@ internal fun ModernHeroGradientLayer(
                     endY = size.height
                 )
 
+                val topStripEndY = size.height * 0.22f
+                val topGradient = Brush.verticalGradient(
+                    colors = listOf(
+                        bgColor.copy(alpha = 0.72f),
+                        bgColor.copy(alpha = 0.28f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = topStripEndY
+                )
+
                 onDrawBehind {
                     // 1. Horizontal fade (reversed in RTL)
                     val rectLeft = if (isRtl) size.width - horizontalFadeEndX else 0f
@@ -285,7 +296,14 @@ internal fun ModernHeroGradientLayer(
                         size = Size(horizontalFadeEndX, size.height)
                     )
                     
-                    // 2. Bottom vertical strip
+                    // 2. Top subtle vignette for floating Netflix top nav bar
+                    drawRect(
+                        brush = topGradient,
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, topStripEndY)
+                    )
+
+                    // 3. Bottom vertical strip
                     drawRect(
                         brush = verticalGradient,
                         topLeft = Offset(0f, bottomStripStartY),

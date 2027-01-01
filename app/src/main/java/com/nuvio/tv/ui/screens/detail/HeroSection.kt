@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
@@ -233,7 +234,7 @@ fun HeroContentSection(
         } else null
     }
 
-    // Bottom-right subtle callout pills (compact, like Netflix TV screenshot)
+    // Bottom-right subtle callout pills (compact, matching Netflix TV detail screenshot)
     val calloutPills = remember(meta.imdbRating, tmdbRating, meta.genres, meta.status, hideMetaInfoImdb) {
         buildList {
             if (!hideMetaInfoImdb && meta.imdbRating != null) {
@@ -244,7 +245,12 @@ fun HeroContentSection(
             meta.genres.firstOrNull()?.let { firstGenre ->
                 add(localizedGenreLabel(context, firstGenre))
             }
-        }.take(2)
+            meta.status?.trim()?.takeIf { it.isNotBlank() }?.let { status ->
+                add(status)
+            } ?: meta.runtime?.trim()?.takeIf { it.isNotBlank() }?.let { runtime ->
+                add(runtime)
+            }
+        }.take(3)
     }
 
     Box(
@@ -500,6 +506,12 @@ internal fun PlayButton(
         }
     }
     val playPainter = rememberRawSvgPainter(rawIconRes = com.nuvio.tv.R.raw.ic_player_play)
+    var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.06f else 1f,
+        animationSpec = NuvioMotion.focusSpring(),
+        label = "heroPlayButtonScale"
+    )
 
     Button(
         enabled = enabled,
@@ -512,7 +524,12 @@ internal fun PlayButton(
         },
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .onFocusChanged {
+                isFocused = it.isFocused
                 if (it.isFocused) {
                     onFocusRestored()
                 }

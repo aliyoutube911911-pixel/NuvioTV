@@ -57,6 +57,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Toc
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -96,6 +97,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -2851,17 +2853,100 @@ private fun PlayerControlsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(220.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.8f)
+                            Color.Black.copy(alpha = 0.85f)
                         )
                     )
                 )
         )
+
+        // Netflix-style top bar: Back / Next / OPTIONS on left, Title + Episode on right
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(horizontal = NuvioTheme.spacing.xxl, vertical = NuvioTheme.spacing.lg),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ControlButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        onClick = onBack,
+                        onDownKey = {
+                            runCatching { progressUpTarget.requestFocus() }
+                        },
+                        onFocused = onResetHideTimer
+                    )
+                    if (uiState.nextEpisode?.hasAired == true) {
+                        ControlButton(
+                            icon = Icons.Default.SkipNext,
+                            contentDescription = stringResource(R.string.next_episode_label),
+                            onClick = onPlayNextEpisode,
+                            onDownKey = {
+                                runCatching { progressUpTarget.requestFocus() }
+                            },
+                            onFocused = onResetHideTimer
+                        )
+                    }
+                }
+                Text(
+                    text = "OPTIONS",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp
+                    ),
+                    color = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.padding(start = 10.dp)
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
+                val topDisplayName = if (uiState.currentSeason != null && uiState.currentEpisode != null) {
+                    uiState.contentName ?: uiState.title
+                } else {
+                    uiState.title
+                }
+                Text(
+                    text = topDisplayName,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (uiState.currentSeason != null && uiState.currentEpisode != null) {
+                    val code = stringResource(
+                        R.string.season_episode_format,
+                        uiState.currentSeason,
+                        uiState.currentEpisode
+                    )
+                    val epTitle = uiState.currentEpisodeTitle?.takeIf { it.isNotBlank() }
+                    Text(
+                        text = if (epTitle != null) "$code \"$epTitle\"" else code,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else if (!uiState.releaseYear.isNullOrBlank()) {
+                    Text(
+                        text = uiState.releaseYear.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.72f)
+                    )
+                }
+            }
+        }
 
         Column(
             modifier = Modifier
@@ -3256,7 +3341,12 @@ private fun PlayerControlsTimeTextHost(viewModel: PlayerViewModel) {
     val timeText = if (playbackTimeline.isLive) {
         stringResource(R.string.player_live_watched, formatTime(playbackTimeline.watchedDurationMs))
     } else {
-        "${formatTime(playbackTimeline.currentPosition)} / ${formatTime(playbackTimeline.duration)}"
+        val remaining = (playbackTimeline.duration - playbackTimeline.currentPosition).coerceAtLeast(0L)
+        if (playbackTimeline.duration > 0L) {
+            "${formatTime(playbackTimeline.currentPosition)}  •  -${formatTime(remaining)}"
+        } else {
+            formatTime(playbackTimeline.currentPosition)
+        }
     }
 
     Text(
@@ -3321,12 +3411,21 @@ private fun ControlButton(
     contentColor: Color = Color.White
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.10f else 1f,
+        animationSpec = NuvioMotion.focusSpring(),
+        label = "playerControlScale"
+    )
 
     IconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
             .size(NuvioTheme.spacing.xxxl)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier

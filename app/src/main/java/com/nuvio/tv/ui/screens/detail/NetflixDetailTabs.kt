@@ -2,6 +2,10 @@ package com.nuvio.tv.ui.screens.detail
 
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -10,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.tv.ui.theme.NuvioMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,9 +134,28 @@ fun NetflixBottomTabBar(
 
         tabs.forEachIndexed { index, tab ->
             var isFocused by remember { mutableStateOf(false) }
+            val scale by animateFloatAsState(
+                targetValue = if (isFocused) 1.06f else 1f,
+                animationSpec = NuvioMotion.focusSpring(),
+                label = "detailBottomTabScale"
+            )
+            val bgColor by animateColorAsState(
+                targetValue = if (isFocused) Color.White else Color.Transparent,
+                animationSpec = NuvioMotion.quickTween(),
+                label = "detailBottomTabBg"
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (isFocused) Color.Black else Color.White.copy(alpha = 0.82f),
+                animationSpec = NuvioMotion.quickTween(),
+                label = "detailBottomTabText"
+            )
             Box(
                 modifier = Modifier
                     .then(if (index == 0) Modifier.focusRequester(firstTabFocusRequester) else Modifier)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .focusProperties {
                         up = upFocusRequester
                     }
@@ -138,17 +163,17 @@ fun NetflixBottomTabBar(
                         isFocused = state.isFocused
                     }
                     .clip(RoundedCornerShape(50))
-                    .background(if (isFocused) Color.White else Color.Transparent)
+                    .background(bgColor)
                     .clickable { onTabSelected(tab) }
                     .focusable()
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = tab.label,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium
                     ),
-                    color = if (isFocused) Color.Black else Color.White.copy(alpha = 0.82f),
+                    color = textColor,
                     maxLines = 1
                 )
             }
@@ -250,9 +275,32 @@ fun NetflixExpandedTabView(
             tabs.forEach { tab ->
                 val isSelected = tab == selectedTab
                 var isFocused by remember { mutableStateOf(false) }
+                val tabScale by animateFloatAsState(
+                    targetValue = if (isFocused || isSelected) 1.05f else 1f,
+                    animationSpec = NuvioMotion.focusSpring(),
+                    label = "detailTopTabScale"
+                )
+                val tabBg by animateColorAsState(
+                    targetValue = when {
+                        isSelected -> Color.White
+                        isFocused -> Color.White.copy(alpha = 0.25f)
+                        else -> Color.Transparent
+                    },
+                    animationSpec = NuvioMotion.quickTween(),
+                    label = "detailTopTabBg"
+                )
+                val tabTextColor by animateColorAsState(
+                    targetValue = if (isSelected) Color.Black else Color.White.copy(alpha = 0.85f),
+                    animationSpec = NuvioMotion.quickTween(),
+                    label = "detailTopTabText"
+                )
                 Box(
                     modifier = Modifier
                         .then(if (isSelected) Modifier.focusRequester(activeTabFocusRequester) else Modifier)
+                        .graphicsLayer {
+                            scaleX = tabScale
+                            scaleY = tabScale
+                        }
                         .focusProperties {
                             up = collapseFocusRequester
                         }
@@ -263,13 +311,7 @@ fun NetflixExpandedTabView(
                             }
                         }
                         .clip(RoundedCornerShape(50))
-                        .background(
-                            when {
-                                isSelected -> Color.White
-                                isFocused -> Color.White.copy(alpha = 0.25f)
-                                else -> Color.Transparent
-                            }
-                        )
+                        .background(tabBg)
                         .border(
                             width = if (isFocused && !isSelected) 1.dp else 0.dp,
                             color = if (isFocused && !isSelected) Color.White else Color.Transparent,
@@ -284,7 +326,7 @@ fun NetflixExpandedTabView(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (isSelected) Color.Black else Color.White.copy(alpha = 0.85f),
+                        color = tabTextColor,
                         maxLines = 1
                     )
                 }
@@ -861,7 +903,7 @@ private fun NetflixDetailsTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("HD", "4K", "5.1").forEach { badge ->
+                        listOf("HD", "HDR", "5.1").forEach { badge ->
                             Box(
                                 modifier = Modifier
                                     .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
@@ -992,11 +1034,25 @@ private fun NetflixMoreLikeThisTab(
         ) {
             items(combined, key = { "${it.type}_${it.id}" }) { item ->
                 var isFocused by remember { mutableStateOf(false) }
+                val cardWidth by animateDpAsState(
+                    targetValue = if (isFocused) 268.dp else 136.dp,
+                    animationSpec = tween(durationMillis = NuvioMotion.tokens.durations.fast, easing = NuvioMotion.tokens.easings.emphasized),
+                    label = "mltCardWidth"
+                )
+                val cardScale by animateFloatAsState(
+                    targetValue = if (isFocused) 1.03f else 1f,
+                    animationSpec = NuvioMotion.focusSpring(),
+                    label = "mltCardScale"
+                )
                 Card(
                     onClick = { onNavigateToDetail(item.id, item.apiType, null) },
                     modifier = Modifier
-                        .width(if (isFocused) 240.dp else 136.dp)
+                        .width(cardWidth)
                         .height(195.dp)
+                        .graphicsLayer {
+                            scaleX = cardScale
+                            scaleY = cardScale
+                        }
                         .focusProperties { up = upFocusRequester }
                         .onFocusChanged { state ->
                             isFocused = state.isFocused
@@ -1019,6 +1075,28 @@ private fun NetflixMoreLikeThisTab(
                                 contentDescription = item.name,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        // Bottom scrim + title overlay for Netflix Collection/More Like This cards
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
+                                    )
+                                )
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color.White,
+                                maxLines = if (isFocused) 1 else 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         if (relatedWatchedStatus[item.id] == true) {
