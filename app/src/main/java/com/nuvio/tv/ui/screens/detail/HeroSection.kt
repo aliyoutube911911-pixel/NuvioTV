@@ -717,94 +717,127 @@ private fun ActionIconButton(
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
 
-    IconButton(
-        onClick = {
-            if (longPressTriggered) {
-                longPressTriggered = false
-            } else {
-                onClick()
-            }
-        },
-        enabled = enabled,
-        modifier = Modifier
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .size(32.dp)
-            .onFocusChanged { state ->
-                if (state.isFocused) onFocused()
-            }
-            .onPreviewKeyEvent { event ->
-                val native = event.nativeKeyEvent
-                if (native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount == 0 && isSelectKey(native.keyCode)) {
-                    longPressTriggered = false
-                }
-                if (onLongPress != null && native.action == AndroidKeyEvent.ACTION_DOWN) {
-                    if (native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
-                        longPressTriggered = true
-                        if (native.repeatCount == 0) onLongPress()
-                        return@onPreviewKeyEvent true
-                    }
-                }
-                if (onLongPress != null &&
-                    longPressKeyTracker.handle(native, ::isSelectKey) {
-                        longPressTriggered = true
-                        onLongPress()
-                    }
-                ) {
-                    if (native.action == AndroidKeyEvent.ACTION_UP) {
-                        longPressTriggered = false
-                    }
-                    return@onPreviewKeyEvent true
-                }
+    var isFocused by remember { mutableStateOf(false) }
 
-                if (native.action == AndroidKeyEvent.ACTION_UP && longPressTriggered) {
-                    if (isSelectOrMenuKey(native.keyCode)) {
-                        longPressTriggered = false
-                        return@onPreviewKeyEvent true
-                    }
-                }
-                false
-            }
-            .focusProperties {
-                up = FocusRequester.Cancel
-                if (downFocusRequester != null) down = downFocusRequester
-            }
-            .semantics {
-                if (toggleable) {
-                    role = Role.Checkbox
-                    toggleableState = if (selected) ToggleableState.On else ToggleableState.Off
+    Box(contentAlignment = Alignment.Center) {
+        IconButton(
+            onClick = {
+                if (longPressTriggered) {
+                    longPressTriggered = false
+                } else {
+                    onClick()
                 }
             },
-        colors = IconButtonDefaults.colors(
-            containerColor = if (selected) selectedContainerColor else Color.White.copy(alpha = 0.14f),
-            focusedContainerColor = Color.White,
-            contentColor = if (selected) selectedContentColor else Color.White,
-            focusedContentColor = Color.Black
-        ),
-        border = IconButtonDefaults.border(
-            border = Border(
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                shape = CircleShape
+            enabled = enabled,
+            modifier = Modifier
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .size(34.dp)
+                .onFocusChanged { state ->
+                    isFocused = state.isFocused
+                    if (state.isFocused) onFocused()
+                }
+                .onPreviewKeyEvent { event ->
+                    val native = event.nativeKeyEvent
+                    if (native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount == 0 && isSelectKey(native.keyCode)) {
+                        longPressTriggered = false
+                    }
+                    if (onLongPress != null && native.action == AndroidKeyEvent.ACTION_DOWN) {
+                        if (native.keyCode == AndroidKeyEvent.KEYCODE_MENU) {
+                            longPressTriggered = true
+                            if (native.repeatCount == 0) onLongPress()
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+                    if (onLongPress != null &&
+                        longPressKeyTracker.handle(native, ::isSelectKey) {
+                            longPressTriggered = true
+                            onLongPress()
+                        }
+                    ) {
+                        if (native.action == AndroidKeyEvent.ACTION_UP) {
+                            longPressTriggered = false
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+
+                    if (native.action == AndroidKeyEvent.ACTION_UP && longPressTriggered) {
+                        if (isSelectOrMenuKey(native.keyCode)) {
+                            longPressTriggered = false
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+                    false
+                }
+                .focusProperties {
+                    up = FocusRequester.Cancel
+                    if (downFocusRequester != null) down = downFocusRequester
+                }
+                .semantics {
+                    if (toggleable) {
+                        role = Role.Checkbox
+                        toggleableState = if (selected) ToggleableState.On else ToggleableState.Off
+                    }
+                },
+            colors = IconButtonDefaults.colors(
+                containerColor = if (selected) selectedContainerColor else Color.White.copy(alpha = 0.14f),
+                focusedContainerColor = Color.White,
+                contentColor = if (selected) selectedContentColor else Color.White,
+                focusedContentColor = Color.Black
             ),
-            focusedBorder = Border(
-                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+            border = IconButtonDefaults.border(
+                border = Border(
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                    shape = CircleShape
+                ),
+                focusedBorder = Border(
+                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                    shape = CircleShape
+                )
+            ),
+            shape = IconButtonDefaults.shape(
                 shape = CircleShape
             )
-        ),
-        shape = IconButtonDefaults.shape(
-            shape = CircleShape
-        )
-    ) {
-        when {
-            painter != null -> Icon(
-                painter = painter,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(15.dp)
-            )
-            icon != null -> Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(15.dp)
-            )
+        ) {
+            when {
+                painter != null -> Icon(
+                    painter = painter,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(16.dp)
+                )
+                icon != null -> Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        // Netflix-style floating white tooltip label above the focused action circle
+        androidx.compose.animation.AnimatedVisibility(
+            visible = isFocused && contentDescription.isNotBlank(),
+            enter = fadeIn(tween(140)),
+            exit = fadeOut(tween(100)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .graphicsLayer {
+                    translationY = -36.dp.toPx()
+                }
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(Color.White, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = contentDescription,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                    ),
+                    color = Color.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }

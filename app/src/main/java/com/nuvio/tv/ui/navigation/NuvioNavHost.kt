@@ -20,6 +20,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -151,7 +155,15 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeIn(
+                    animationSpec = tween(260, easing = NuvioMotion.tokens.easings.emphasized)
+                ) + scaleIn(
+                    initialScale = 0.96f,
+                    animationSpec = tween(280, easing = NuvioMotion.tokens.easings.emphasized)
+                ) + slideInHorizontally(
+                    initialOffsetX = { fullWidth -> fullWidth / 20 },
+                    animationSpec = tween(280, easing = NuvioMotion.tokens.easings.emphasized)
+                )
             }
         },
         exitTransition = {
@@ -163,7 +175,12 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeOut(
+                    animationSpec = tween(200, easing = NuvioMotion.tokens.easings.standard)
+                ) + scaleOut(
+                    targetScale = 1.03f,
+                    animationSpec = tween(240, easing = NuvioMotion.tokens.easings.standard)
+                )
             }
         },
         popEnterTransition = {
@@ -175,7 +192,12 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else {
-                fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeIn(
+                    animationSpec = tween(240, easing = NuvioMotion.tokens.easings.emphasized)
+                ) + scaleIn(
+                    initialScale = 1.03f,
+                    animationSpec = tween(260, easing = NuvioMotion.tokens.easings.emphasized)
+                )
             }
         },
         popExitTransition = {
@@ -187,7 +209,15 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else {
-                fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
+                fadeOut(
+                    animationSpec = tween(200, easing = NuvioMotion.tokens.easings.standard)
+                ) + scaleOut(
+                    targetScale = 0.96f,
+                    animationSpec = tween(220, easing = NuvioMotion.tokens.easings.standard)
+                ) + slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> fullWidth / 20 },
+                    animationSpec = tween(220, easing = NuvioMotion.tokens.easings.standard)
+                )
             }
         }
     ) {

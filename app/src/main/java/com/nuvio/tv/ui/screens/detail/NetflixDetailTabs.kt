@@ -342,10 +342,23 @@ fun NetflixExpandedTabView(
                 .background(Color.White.copy(alpha = 0.14f))
         )
 
-        // Tab Body
+        // Tab Body with directional horizontal Netflix-style transition
         AnimatedContent(
             targetState = selectedTab,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                val movingForward = tabs.indexOf(targetState) >= tabs.indexOf(initialState)
+                val enter = fadeIn(tween(220, easing = NuvioMotion.tokens.easings.emphasized)) +
+                    androidx.compose.animation.slideInHorizontally(
+                        animationSpec = tween(240, easing = NuvioMotion.tokens.easings.emphasized),
+                        initialOffsetX = { w -> if (movingForward) w / 16 else -w / 16 }
+                    )
+                val exit = fadeOut(tween(160, easing = NuvioMotion.tokens.easings.standard)) +
+                    androidx.compose.animation.slideOutHorizontally(
+                        animationSpec = tween(180, easing = NuvioMotion.tokens.easings.standard),
+                        targetOffsetX = { w -> if (movingForward) -w / 18 else w / 18 }
+                    )
+                enter togetherWith exit
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -490,9 +503,37 @@ private fun NetflixEpisodesTab(
                     val longPressTracker = rememberLongPressKeyTracker()
                     var longPressTriggered by remember { mutableStateOf(false) }
 
+                    val pillScale by animateFloatAsState(
+                        targetValue = if (isFocused) 1.06f else 1f,
+                        animationSpec = NuvioMotion.focusSpring(),
+                        label = "seasonPillScale"
+                    )
+                    val pillBg by animateColorAsState(
+                        targetValue = when {
+                            isFocused -> Color.White
+                            isSelected -> Color.White.copy(alpha = 0.24f)
+                            else -> Color.Transparent
+                        },
+                        animationSpec = NuvioMotion.quickTween(),
+                        label = "seasonPillBg"
+                    )
+                    val pillTextColor by animateColorAsState(
+                        targetValue = when {
+                            isFocused -> Color.Black
+                            isSelected -> Color.White
+                            else -> Color.White.copy(alpha = 0.72f)
+                        },
+                        animationSpec = NuvioMotion.quickTween(),
+                        label = "seasonPillText"
+                    )
+
                     Box(
                         modifier = Modifier
                             .then(if (isSelected) Modifier.focusRequester(seasonTabsFocusRequester) else Modifier)
+                            .graphicsLayer {
+                                scaleX = pillScale
+                                scaleY = pillScale
+                            }
                             .focusProperties {
                                 up = upFocusRequester
                                 down = episodesRowFocusRequester
@@ -521,21 +562,10 @@ private fun NetflixEpisodesTab(
                                 false
                             }
                             .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                when {
-                                    isSelected -> Color.White.copy(alpha = 0.28f)
-                                    isFocused -> Color.White.copy(alpha = 0.16f)
-                                    else -> Color.Transparent
-                                }
-                            )
-                            .border(
-                                width = if (isFocused) 1.5.dp else 0.dp,
-                                color = if (isFocused) Color.White else Color.Transparent,
-                                shape = RoundedCornerShape(8.dp)
-                            )
+                            .background(pillBg)
                             .clickable { onSeasonSelected(season) }
                             .focusable()
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Column {
                             Text(
@@ -543,13 +573,13 @@ private fun NetflixEpisodesTab(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isSelected || isFocused) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (isSelected || isFocused) Color.White else Color.White.copy(alpha = 0.72f)
+                                color = pillTextColor
                             )
                             if (isSelected && episodes.isNotEmpty()) {
                                 Text(
                                     text = "${episodes.size} Episodes",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.70f)
+                                    color = if (isFocused) Color.Black.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.70f)
                                 )
                             }
                         }
@@ -1318,20 +1348,22 @@ private fun NetflixPreviewsExtrasTab(
         }
 
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             items(trailers, key = { it.ytId ?: it.name ?: it.hashCode().toString() }) { trailer ->
-                Column(modifier = Modifier.width(260.dp)) {
+                var isCardFocused by remember { mutableStateOf(false) }
+                Column(modifier = Modifier.width(308.dp)) {
                     Card(
                         onClick = { onTrailerSelected(trailer) },
                         modifier = Modifier
-                            .width(260.dp)
-                            .height(146.dp)
+                            .width(308.dp)
+                            .height(173.dp)
+                            .onFocusChanged { isCardFocused = it.isFocused }
                             .focusProperties { up = upFocusRequester },
-                        shape = CardDefaults.shape(RoundedCornerShape(6.dp)),
+                        shape = CardDefaults.shape(RoundedCornerShape(10.dp)),
                         border = CardDefaults.border(
-                            focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(6.dp))
+                            focusedBorder = Border(BorderStroke(2.5.dp, Color.White), shape = RoundedCornerShape(10.dp))
                         ),
                         colors = CardDefaults.colors(containerColor = Color(0xFF1F1F1F))
                     ) {
@@ -1352,25 +1384,28 @@ private fun NetflixPreviewsExtrasTab(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
-                                    .padding(10.dp)
-                                    .size(28.dp)
-                                    .background(Color.Black.copy(alpha = 0.7f), CircleShape),
+                                    .padding(12.dp)
+                                    .size(30.dp)
+                                    .background(
+                                        if (isCardFocused) Color.White else Color.Black.copy(alpha = 0.72f),
+                                        CircleShape
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = "Play Trailer",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = if (isCardFocused) Color.Black else Color.White,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = trailer.name?.takeIf { it.isNotBlank() } ?: "Trailer",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
+                        color = if (isCardFocused) Color.White else Color.White.copy(alpha = 0.78f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1378,7 +1413,7 @@ private fun NetflixPreviewsExtrasTab(
                         Text(
                             text = type,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.70f),
+                            color = if (isCardFocused) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.55f),
                             maxLines = 1
                         )
                     }

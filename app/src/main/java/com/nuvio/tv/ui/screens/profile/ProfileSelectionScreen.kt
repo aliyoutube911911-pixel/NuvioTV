@@ -1211,20 +1211,27 @@ private fun NetflixProfileRow(
         modifier = Modifier.fillMaxWidth()
     ) {
         // Edit pencil icon on left when focused (press Left or Menu/Long-press to edit)
+        val editAlpha by animateFloatAsState(
+            targetValue = if (isFocused) 1f else 0f,
+            animationSpec = tween(durationMillis = 160, easing = ProfileCardFocusEasing),
+            label = "netflixProfileEditAlpha"
+        )
         Box(
             modifier = Modifier
                 .width(34.dp)
-                .clickable(onClick = onEditClick),
+                .clickable(enabled = isFocused, onClick = onEditClick)
+                .graphicsLayer {
+                    alpha = editAlpha
+                    translationX = (1f - editAlpha) * 8f
+                },
             contentAlignment = Alignment.CenterStart
         ) {
-            if (isFocused) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Edit ${profile.name}",
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "Edit ${profile.name}",
+                tint = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.size(18.dp)
+            )
         }
 
         // Square-rounded avatar
@@ -1303,19 +1310,27 @@ private fun NetflixProfileRow(
             }
         }
 
-        // Profile name to the right of the focused avatar
-        if (isFocused) {
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(
-                text = profile.name,
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 200.dp)
-            )
-        }
+        // Profile name to the right of the focused avatar (smooth fade + gentle slide)
+        val nameAlpha by animateFloatAsState(
+            targetValue = if (isFocused) 1f else 0f,
+            animationSpec = tween(durationMillis = 180, easing = ProfileCardFocusEasing),
+            label = "netflixProfileNameAlpha"
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = profile.name,
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(max = 200.dp)
+                .graphicsLayer {
+                    alpha = nameAlpha
+                    translationX = (1f - nameAlpha) * -10f
+                }
+        )
     }
 }
 

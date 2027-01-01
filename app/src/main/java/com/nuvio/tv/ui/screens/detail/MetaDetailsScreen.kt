@@ -2329,7 +2329,27 @@ private fun MetaDetailsContent(
             (directorWriterMembers + normalCastMembers).distinctBy { "${it.tmdbId}_${it.name}" }
         }
 
-        if (netflixExpandedTab == null) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = netflixExpandedTab == null,
+            transitionSpec = {
+                val expanding = !targetState
+                val enter = androidx.compose.animation.fadeIn(
+                    animationSpec = tween(260, easing = NuvioMotion.tokens.easings.emphasized)
+                ) + androidx.compose.animation.slideInVertically(
+                    animationSpec = tween(300, easing = NuvioMotion.tokens.easings.emphasized),
+                    initialOffsetY = { h -> if (expanding) h / 8 else -h / 10 }
+                )
+                val exit = androidx.compose.animation.fadeOut(
+                    animationSpec = tween(180, easing = NuvioMotion.tokens.easings.standard)
+                ) + androidx.compose.animation.slideOutVertically(
+                    animationSpec = tween(220, easing = NuvioMotion.tokens.easings.standard),
+                    targetOffsetY = { h -> if (expanding) -h / 10 else h / 8 }
+                )
+                androidx.compose.animation.ContentTransform(enter, exit)
+            },
+            label = "netflixDetailHeroToTabs"
+        ) { isHeroMode ->
+        if (isHeroMode) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
@@ -2471,6 +2491,7 @@ private fun MetaDetailsContent(
                 },
                 onTrailerSelected = onSharedTrailerSelected
             )
+        }
         }
 
         seasonOptionsDialogSeason?.let { season ->
