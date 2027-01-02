@@ -128,6 +128,11 @@ import com.nuvio.tv.ui.components.placeholderCardShimmer
 import com.nuvio.tv.ui.components.nuvioCardDepth
 import com.nuvio.tv.ui.components.LightweightCard
 import com.nuvio.tv.ui.components.rememberArtworkBackedFocusGlow
+import androidx.compose.ui.platform.LocalConfiguration
+import com.nuvio.tv.ui.components.NetflixExpandedSelectionInfo
+import com.nuvio.tv.ui.components.NetflixFixedSelectionFrame
+import com.nuvio.tv.ui.components.NetflixSelectionFrameContent
+import com.nuvio.tv.ui.components.NetflixSelectionMetaInfo
 import com.nuvio.tv.ui.components.rememberPlaceholderShimmerOffsetState
 import com.nuvio.tv.LocalSidebarExpanded
 import kotlin.math.abs
@@ -259,6 +264,7 @@ private fun ModernCatalogRowItem(
     onBackdropInteraction: () -> Unit,
     onExpandedCatalogFocusKeyChange: (String?) -> Unit,
     enrichedPreviews: State<StableMap<String, MetaPreview>>,
+    suppressPerCardFocusBorder: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val focusKey = when (payload) {
@@ -429,7 +435,8 @@ private fun ModernCatalogRowItem(
         },
         onLongPress = onLongPress,
         onBackdropInteraction = onBackdropInteraction,
-        onTrailerEnded = { onExpandedCatalogFocusKeyChange(null) }
+        onTrailerEnded = { onExpandedCatalogFocusKeyChange(null) },
+        suppressPerCardFocusBorder = suppressPerCardFocusBorder
     )
 }
 
@@ -897,6 +904,39 @@ internal fun ModernRowSection(
                 }
         }
 
+        val isContinueWatchingRow = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY || row.key == MODERN_UPCOMING_ROW_KEY
+        val isFastScrolling = LocalFastScrollActive.current.value
+        val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
+        val baseFrameWidth = if (useLandscapePosters) landscapeCatalogCardWidth else portraitCatalogCardWidth
+        val baseFrameHeight = if (useLandscapePosters) landscapeCatalogCardHeight else portraitCatalogCardHeight
+        val selectionFrameWidth = remember(useLandscapePosters, landscapeCatalogCardWidth, portraitCatalogCardHeight) {
+            if (useLandscapePosters) landscapeCatalogCardWidth * 1.12f else portraitCatalogCardHeight * (16f / 9f)
+        }
+        val selectionFrameHeight = remember(useLandscapePosters, landscapeCatalogCardHeight, portraitCatalogCardHeight) {
+            if (useLandscapePosters) landscapeCatalogCardHeight * 1.12f else portraitCatalogCardHeight
+        }
+        val trailingContentPadding = remember(screenWidthDp, rowStartPadding, baseFrameWidth) {
+            (screenWidthDp - rowStartPadding - baseFrameWidth).coerceAtLeast(rowStartPadding)
+        }
+        val rowIsActive = isActiveRow()
+        val focusedIdx = rowFocusedIndex.value.coerceIn(0, (row.items.list.size - 1).coerceAtLeast(0))
+        val activeRowItem = if (rowIsActive) row.items.list.getOrNull(focusedIdx) else null
+        val useStationarySelectionFrame =
+            !isContinueWatchingRow &&
+                rowIsActive &&
+                !isFastScrolling &&
+                activeRowItem != null &&
+                activeRowItem.payload !is ModernPayload.ContinueWatching
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (!isContinueWatchingRow) Modifier.height(selectionFrameHeight)
+                    else Modifier
+                ),
+            contentAlignment = Alignment.CenterStart
+        ) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
             val usesPlaceholderShimmer = row.showsPlaceholderShimmer()
             val placeholderShimmerOffsetState = if (usesPlaceholderShimmer) {
@@ -917,8 +957,12 @@ internal fun ModernRowSection(
                             ?: FocusRequester.Default
                     }
                     .focusGroup(),
-                contentPadding = PaddingValues(horizontal = rowStartPadding),
-                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+                contentPadding = PaddingValues(
+                    start = rowStartPadding,
+                    end = if (!isContinueWatchingRow) trailingContentPadding else rowStartPadding
+                ),
+                horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 itemsIndexed(
                     items = row.items.list,
@@ -940,7 +984,6 @@ internal fun ModernRowSection(
                     }
                 ) { index, item ->
                     val requester = itemFocusRequesters.getOrPut(index) { FocusRequester() }
-                    val isContinueWatchingRow = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY || row.key == MODERN_UPCOMING_ROW_KEY
                     val onFocused = remember(row.key, index, isContinueWatchingRow) {
                         {
                             onRowItemFocused(row.key, index, isContinueWatchingRow)
@@ -1052,7 +1095,8 @@ internal fun ModernRowSection(
                                 onLongPress = onLongPress,
                                 onBackdropInteraction = onBackdropInteraction,
                                 onExpandedCatalogFocusKeyChange = onExpandedCatalogFocusKeyChange,
-                                enrichedPreviews = enrichedPreviews
+                                enrichedPreviews = enrichedPreviews,
+                                suppressPerCardFocusBorder = !isContinueWatchingRow
                             )
                             } // Box
                         }
@@ -1061,17 +1105,64 @@ internal fun ModernRowSection(
             }
         }
 
-        val focusedIdx = rowFocusedIndex.value.coerceIn(0, (row.items.list.size - 1).coerceAtLeast(0))
-        val activeCatalogItem = if (isActiveRow()) {
-            row.items.list.getOrNull(focusedIdx)?.takeIf { it.payload is ModernPayload.Catalog }
-        } else {
-            null
+            // Stationary Netflix-style white selection frame: stays pinned at exact coordinates
+            // (start = rowStartPadding) and constant dimensions while the row slides beneath it
+            // and the artwork inside smoothly crossfades on LEFT / RIGHT navigation.
+            if (useStationarySelectionFrame && activeRowItem != null) {
+                val enriched = activeRowItem.metaPreview?.id?.let { enrichedPreviews.value[it] }
+                val isFolder = activeRowItem.payload is ModernPayload.CollectionFolder
+                val frameImageUrl = when {
+                    isFolder -> activeRowItem.imageUrl ?: activeRowItem.heroPreview.backdrop
+                    alwaysShowLandscapeClearlogo -> enriched?.backdropUrl
+                        ?: activeRowItem.heroPreview.frozenBackdropUrl
+                        ?: activeRowItem.heroPreview.backdrop
+                        ?: activeRowItem.imageUrl
+                        ?: activeRowItem.heroPreview.poster
+                    else -> activeRowItem.metaPreview?.landscapePoster
+                        ?: enriched?.backdropUrl
+                        ?: activeRowItem.heroPreview.frozenBackdropUrl
+                        ?: activeRowItem.heroPreview.backdrop
+                        ?: activeRowItem.imageUrl
+                        ?: activeRowItem.heroPreview.poster
+                }
+                val frameLogoUrl = if (!isFolder) {
+                    enriched?.logo ?: activeRowItem.heroPreview.frozenLogoUrl ?: activeRowItem.heroPreview.logo
+                } else {
+                    null
+                }
+                val frameShowOverlay = !isFolder && (
+                    alwaysShowLandscapeClearlogo || activeRowItem.metaPreview?.landscapePoster.isNullOrBlank()
+                )
+                val frameIsWatched = activeRowItem.metaPreview?.let { isCatalogItemWatched(it) } ?: false
+                val frameIsPlaceholder = activeRowItem.imageUrl.isPlaceholder()
+
+                NetflixFixedSelectionFrame(
+                    content = NetflixSelectionFrameContent(
+                        key = activeRowItem.key,
+                        title = enriched?.name ?: activeRowItem.title,
+                        imageUrl = frameImageUrl,
+                        logoUrl = frameLogoUrl,
+                        showLogoOrTitleOverlay = frameShowOverlay,
+                        isWatched = frameIsWatched,
+                        isPlaceholder = frameIsPlaceholder
+                    ),
+                    frameWidth = selectionFrameWidth,
+                    frameHeight = selectionFrameHeight,
+                    cornerRadius = posterCardCornerRadius,
+                    modifier = Modifier
+                        .padding(start = rowStartPadding)
+                        .zIndex(5f)
+                )
+            }
         }
+
+        val activeCatalogItem = activeRowItem?.takeIf { it.payload is ModernPayload.Catalog }
         val activeHeroPreview = activeCatalogItem?.let { item ->
             val enriched = item.metaPreview?.id?.let { enrichedPreviews.value[it] }
             if (enriched != null) {
                 item.heroPreview.copy(
-                    genres = if (enriched.genres.isNotEmpty()) enriched.genres.take(2).asStable() else item.heroPreview.genres,
+                    title = enriched.name.ifBlank { item.heroPreview.title },
+                    genres = if (enriched.genres.isNotEmpty()) enriched.genres.take(3).asStable() else item.heroPreview.genres,
                     yearText = extractYearText(enriched.type, enriched.releaseInfo, enriched.released) ?: item.heroPreview.yearText,
                     runtimeText = enriched.runtime?.takeIf { it.isNotBlank() } ?: item.heroPreview.runtimeText,
                     ageRatingText = enriched.ageRating ?: item.heroPreview.ageRatingText,
@@ -1082,48 +1173,27 @@ internal fun ModernRowSection(
             }
         }
 
-        if (activeHeroPreview != null) {
-            Crossfade(
-                targetState = activeHeroPreview,
-                animationSpec = tween(durationMillis = 120),
-                label = "netflixRowMetaFade",
+        if (activeHeroPreview != null && activeCatalogItem != null) {
+            val metaLine = remember(activeHeroPreview) {
+                buildList {
+                    activeHeroPreview.contentTypeText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    activeHeroPreview.genres.take(2).forEach { g -> if (g.isNotBlank()) add(g) }
+                    activeHeroPreview.yearText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    activeHeroPreview.runtimeText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                    activeHeroPreview.ageRatingText?.takeIf { it.isNotBlank() }?.let { add(it) }
+                }.joinToString("  •  ")
+            }
+            NetflixExpandedSelectionInfo(
+                info = NetflixSelectionMetaInfo(
+                    key = activeCatalogItem.key,
+                    title = activeHeroPreview.title,
+                    metadataLine = metaLine,
+                    description = activeHeroPreview.description
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = rowStartPadding, top = NuvioTheme.spacing.sm, end = 52.dp)
-            ) { preview ->
-                val metaParts = remember(preview) {
-                    buildList {
-                        preview.contentTypeText?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        preview.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        preview.yearText?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        preview.runtimeText?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        preview.ageRatingText?.takeIf { it.isNotBlank() }?.let { add(it) }
-                    }.joinToString("  •  ")
-                }
-                Column(
-                    modifier = Modifier.fillMaxWidth(0.62f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (metaParts.isNotBlank()) {
-                        Text(
-                            text = metaParts,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = NuvioTheme.colors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    preview.description?.takeIf { it.isNotBlank() }?.let { desc ->
-                        Text(
-                            text = desc,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NuvioTheme.colors.TextSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+                    .padding(start = rowStartPadding, top = 12.dp, end = 52.dp)
+            )
         }
     }
 }
@@ -1156,6 +1226,7 @@ private fun ModernCarouselCard(
     onLongPress: () -> Unit,
     onBackdropInteraction: () -> Unit,
     onTrailerEnded: () -> Unit,
+    suppressPerCardFocusBorder: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val cardShape = remember(cardCornerRadius) { RoundedCornerShape(cardCornerRadius) }
@@ -1353,7 +1424,11 @@ private fun ModernCarouselCard(
             shape = cardShape
         )
     }
-    val effectiveFocusedBorder = focusedBorder
+    val effectiveFocusedBorder = if (suppressPerCardFocusBorder || isFastScrolling) {
+        transparentFocusBorder
+    } else {
+        focusedBorder
+    }
     val cardFocusGlow = when (payload) {
         is ModernPayload.CollectionFolder -> rememberArtworkBackedFocusGlow(
             imageUrl = imageUrl,

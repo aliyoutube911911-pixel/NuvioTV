@@ -441,40 +441,98 @@ fun HeroContentSection(
             }
         }
 
-        // Bottom-right subtle Netflix-style info pills
+        // Bottom-right subtle Netflix-style info panel & pills (real Nuvio metadata only)
+        val castSummary = remember(meta.cast, meta.castMembers) {
+            when {
+                meta.castMembers.isNotEmpty() -> meta.castMembers.take(3).mapNotNull { it.name.takeIf(String::isNotBlank) }.joinToString(", ")
+                meta.cast.isNotEmpty() -> meta.cast.take(3).filter { it.isNotBlank() }.joinToString(", ")
+                else -> ""
+            }
+        }
+        val genreSummary = remember(meta.genres) {
+            meta.genres.take(3).filter { it.isNotBlank() }.joinToString(", ") { localizedGenreLabel(context, it) }
+        }
+        val seasonCount = remember(meta.videos, isSeriesApi) {
+            if (!isSeriesApi) 0
+            else meta.videos.mapNotNull { it.season }.filter { it > 0 }.distinct().size
+        }
+        val hasRightPanel = calloutPills.isNotEmpty() || castSummary.isNotBlank() || genreSummary.isNotBlank() || seasonCount > 0 || !meta.ageRating.isNullOrBlank()
+
         AnimatedVisibility(
-            visible = !isTrailerPlaying && calloutPills.isNotEmpty(),
+            visible = !isTrailerPlaying && hasRightPanel,
             enter = fadeIn(tween(NuvioMotion.tokens.durations.overlay)),
             exit = fadeOut(tween(NuvioMotion.tokens.durations.overlay)),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .fillMaxWidth(0.36f)
                 .padding(end = 36.dp, bottom = 14.dp)
         ) {
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                calloutPills.forEach { label ->
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                color = Color.Black.copy(alpha = 0.52f),
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = Color.White.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                if (calloutPills.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.88f),
-                            maxLines = 1
-                        )
+                        calloutPills.forEach { label ->
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        color = Color.Black.copy(alpha = 0.56f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = Color.White.copy(alpha = 0.16f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.90f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
+                }
+                if (castSummary.isNotBlank()) {
+                    Text(
+                        text = "Cast: $castSummary",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (genreSummary.isNotBlank()) {
+                    Text(
+                        text = "Genres: $genreSummary",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.68f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                val maturityAndSeasons = remember(meta.ageRating, seasonCount) {
+                    buildList {
+                        meta.ageRating?.trim()?.takeIf { it.isNotBlank() }?.let { add("Rated $it") }
+                        if (seasonCount == 1) add("1 Season")
+                        else if (seasonCount > 1) add("$seasonCount Seasons")
+                    }.joinToString("  •  ")
+                }
+                if (maturityAndSeasons.isNotBlank()) {
+                    Text(
+                        text = maturityAndSeasons,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.64f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

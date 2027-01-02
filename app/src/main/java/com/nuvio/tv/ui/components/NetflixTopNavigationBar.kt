@@ -176,7 +176,7 @@ private fun TopNavProfileAvatar(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.06f else 1f,
-        animationSpec = NuvioMotion.focusSpring(),
+        animationSpec = NuvioMotion.focusTween(),
         label = "profileAvatarScale"
     )
     val avatarBg = remember(colorHex) {
@@ -261,7 +261,7 @@ private fun TopNavSearchButton(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.06f else 1f,
-        animationSpec = NuvioMotion.focusSpring(),
+        animationSpec = NuvioMotion.focusTween(),
         label = "searchTabScale"
     )
     val bgColor by animateColorAsState(
@@ -317,7 +317,7 @@ private fun TopNavPillTab(
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.06f else 1f,
-        animationSpec = NuvioMotion.focusSpring(),
+        animationSpec = NuvioMotion.focusTween(),
         label = "pillTabScale"
     )
     val bgColor by animateColorAsState(

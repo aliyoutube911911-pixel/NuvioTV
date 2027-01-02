@@ -1053,10 +1053,10 @@ fun ModernHomeContent(
             }
 
             val topNavClearance = 72.dp
-            val heroCarouselHeight = remember(screenHeight) { screenHeight * 0.88f }
+            val heroCarouselHeight = remember(screenHeight) { screenHeight * 0.78f }
             val rowsViewportHeight = remember(screenHeight, isHeroCarouselActive) {
                 if (isHeroCarouselActive) {
-                    (screenHeight - heroCarouselHeight).coerceAtLeast(120.dp)
+                    (screenHeight - heroCarouselHeight).coerceAtLeast(156.dp)
                 } else {
                     (screenHeight - topNavClearance).coerceAtLeast(320.dp)
                 }
@@ -1136,7 +1136,6 @@ fun ModernHomeContent(
             val stableOnItemFocus = remember(onItemFocus) { { item: MetaPreview -> onItemFocus(item) } }
             val stableOnPreloadAdjacentItem = remember(onPreloadAdjacentItem) { { item: MetaPreview -> onPreloadAdjacentItem(item) } }
 
-            val fullScreenHeroHeight = LocalConfiguration.current.screenHeightDp.dp
             val rowsRevealProgress by animateFloatAsState(
                 targetValue = if (isHeroCarouselActive && hasHeroCarousel) 0f else 1f,
                 animationSpec = tween(durationMillis = 360),
@@ -1150,7 +1149,7 @@ fun ModernHomeContent(
                     mdbListShowOnHero = uiState.mdbListShowOnHero,
                     mdbListRatingOrder = uiState.mdbListRatingOrder,
                     descriptionAutoScrollEnabled = uiState.heroDescriptionAutoScrollEnabled,
-                    heroHeight = fullScreenHeroHeight,
+                    heroHeight = heroCarouselHeight,
                     focusRequester = heroFocusRequester,
                     onItemClick = { item ->
                         onNavigateToDetail(item.id, item.apiType, "")
@@ -1248,8 +1247,8 @@ fun ModernHomeContent(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .graphicsLayer {
-                        alpha = rowsRevealProgress
-                        translationY = (1f - rowsRevealProgress) * 96.dp.toPx()
+                        alpha = 0.88f + (rowsRevealProgress * 0.12f)
+                        translationY = (1f - rowsRevealProgress) * 8.dp.toPx()
                     }
                     .onFocusChanged {
                         contentHasFocus.value = it.hasFocus
